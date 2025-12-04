@@ -1,0 +1,76 @@
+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
+
+Git clone <github link>
+
+## NGINX
+sudo apt update && sudo apt upgrade -y
+sudo apt install python3-pip python3-venv nginx -y
+git config --global credential.helper store
+git clone https://github.com/Azriel1605/Deploy-azure.git
+
+cd ~/Deploy-azure
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+pip install gunicorn
+
+gunicorn --bind 0.0.0.0:8001 wsgi:app
+
+sudo nano /etc/systemd/system/RDK.service
+
+[Unit]
+Description=Gunicorn instance to serve my Flask app
+After=network.target
+
+[Service]
+User=root
+Group=www-data
+WorkingDirectory=/root/Deploy-azure
+Environment="PATH=/root/Deploy-azure/venv/bin"
+ExecStart=/root/Deploy-azure/venv/bin/gunicorn --workers 3 --bind unix:Deploy-azure.sock -m 007 wsgi:app
+
+[Install]
+WantedBy=multi-user.target
+
+sudo systemctl daemon-reexec
+sudo systemctl daemon-reload
+sudo systemctl start Deploy-azure
+sudo systemctl enable Deploy-azure
+
+sudo nano /etc/nginx/sites-available/Deploy-azure
+
+server {
+    listen 80;
+    server_name nextgen.cipamokolandataku.com;
+
+    location / {
+        include proxy_params;
+        proxy_pass http://unix:/root/Deploy-azure/Deploy-azure.sock;
+    }
+}
+
+sudo ln -s /etc/nginx/sites-available/Deploy-azure /etc/nginx/sites-enabled
+sudo nginx -t
+sudo systemctl restart nginx
+
+sudo rm /etc/nginx/sites-enabled/default
+
+sudo nginx -t
+sudo systemctl restart nginx
+
+sudo chown root:www-data /root/Deploy-azure/Deploy-azure.sock
+sudo chmod 660 /root/Deploy-azure/Deploy-azure.sock
+
+chmod 755 /root
+chmod 755 /root/Deploy-azure
+
+sudo certbot --nginx -d nextgen.cipamokolandataku.com -d www.nextgen.cipamokolandataku.com
+
+sudo systemctl restart Deploy-azure
+
+
+
+
+
+

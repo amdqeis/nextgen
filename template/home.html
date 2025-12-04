@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/css/card.css">
+    <title>Card</title>
+</head>
+<body>
+    <header>
+        <h2 class="logo">PAAREDI</h2>
+        <nav class="navigation">
+            {% if user.is_authenticated %}
+            <a href="#">Home</a>
+            <a href="/data-anak">Data Anak</a>
+            <a href="/kelompok-usia">Rekap Data</a>
+            <a href="/data-kb">Data KB</a>
+            {% if session.get('role') == "KELURAHAN" or session.get('role') == "SUPERADMIN" %}
+            <a href="/user-management">User</a>
+            {% endif%}
+            <a href="/logout">Logout</a>
+            <button class="btnLogin-popup noClick">{{ user.username}}</button>
+            {% else %}
+            <a href="/logout" class="disabled">Logout</a>
+            <button class="btnLogin-popup">Login</button>
+            {% endif%}
+            <i class="toogle-btn"><ion-icon name="menu-outline"></ion-icon></i>
+        </nav>
+
+
+        <div class="dropdown_menu">
+            {% if user.is_authenticated %}
+            <li><a href="/home">Home</a></li>
+            <li><a href="/data-anak">Data Anak</a></li>
+            <li><a href="/kelompok-usia">Rekap Data</a></li>
+            <li><a href="/data-kb">Data KB</a></li>
+            {% if session.get('role') == "KELURAHAN" or session.get('role') == "SUPERADMIN" %}
+            <li><a href="/user-management">User</a></li>
+            {% endif%}
+            <li><a href="/logout">Logout</a></li>
+            <button class="btnLogin-popup noClick">{{ user.username}}</button>
+            {% else %}
+            <li><a href="/logout" class="disabled">Logout</a></li>
+            <button class="btnLogin-popup">Login</button>
+            {% endif%}
+        </div>
+    </header>
+    {% with messages = get_flashed_messages(with_categories=True) %}
+        {% if messages %}
+        <div id="alert-container">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+    <div class="wrapper">
+        <span class="icon-close"><ion-icon name="close-outline"></ion-icon></span>
+        <div class="form-box login">
+            <h2>Login</h2>
+            <form method="post" action="/login" enctype="multipart/form-data">
+                <input type="hidden" name="login">
+                <div class="input-box">
+                    <span class="icon"><ion-icon name="person-outline"></ion-icon></span>
+                    <input type="text" name="username" required>
+                    <label>username</label>
+                </div>
+                <div class="input-box">
+                    <span class="icon"><ion-icon name="lock-closed-outline"></ion-icon></span>
+                    <input type="password" name="password" required>
+                    <label>Password</label>
+                </div>
+                <div class="remember-forgot">
+                    <label><input type="checkbox">Remember me</label>
+                    <a href="forgot-password">Forgot Password?</a>
+                </div>
+
+                <button type="submit" class="btn">Login</button>
+
+                <div class="login-register">
+                    <p>Don't have an account? <a href="#" class="register-link">Register</a></p>
+                </div>
+            </form>
+        </div>
+
+        <div class="form-box register">
+            <h2>Registeration</h2>
+            <form method="POST" action="/register" enctype="multipart/form-data">
+                <div class="input-box">
+                    <span class="icon"><ion-icon name="person-outline"></ion-icon></span>
+                    <input type="text" name="username" required>
+                    <label>Username</label>
+                </div>
+                <div class="input-box">
+                    <span class="icon"><ion-icon name="mail-outline"></ion-icon></span>
+                    <input type="email" name="email" required>
+                    <label>Email</label>
+                </div>
+                <div class="input-box">
+                    <span class="icon"><ion-icon name="lock-closed-outline"></ion-icon></span>
+                    <input type="password" name="password" required>
+                    <label>Password</label>
+                </div>
+                <div class="remember-forgot">
+                    <label><input type="checkbox"><a href="#">I agree to the terms & condition</a></label>
+                </div>
+
+                <button type="submit" class="btn">Register</button>
+
+                <div class="login-register">
+                    <p>Already have an account? <a href="#" class="login-link">Login</a></p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const alerts = document.querySelectorAll('.alert');
+
+        setTimeout(function() {
+            alerts.forEach(alert => {
+                alert.style.opacity = 0;
+                alert.style.visibility = 'hidden';
+
+                setTimeout(function() {
+                    alert.remove()
+                }, 3000)
+            });
+        }, 1000);
+    </script>
+
+    <script src="/static/js/script.js"></script>
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+</body>
+</html>
