@@ -1,0 +1,142 @@
+{% extends 'base.html'%}
+
+{% block title %}
+User Management
+{% endblock %}
+
+
+{% block head%}
+<style>
+    body{
+        background-color: aliceblue;
+        min-height: 100%;
+    }
+
+</style>
+{% endblock %}
+
+
+{% block body %}
+<div class="container my-5">
+    <div class="row d-flex justify-content-between">
+        <div class="col-auto">
+            <h2>User Management</h2>
+            <p class="text-muted">User management to change user access(role) and remove user</p>
+        </div>
+        <div class="col-auto">
+            <form action="/user-management" class="d-flex" role="search">
+                <input class="form-control me-2" name="search" type="search" placeholder="Search" aria-label="Search">
+                <button class="btn btn-outline-success"  type="submit">Search</button>
+            </form>
+    
+        </div>
+    </div>
+</div>
+
+<div class="container my-5" style="background-color: white; border-radius: 20px;">
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    {% for heading in headings%}
+                        <th>{{heading}}</th>
+                    {% endfor%}
+                </tr>
+            </thead>
+            <tbody class="table-group divider">
+                {% for user in data %}
+                    <tr>
+                        <td>{{loop.index}}</td>
+                        <td>{{user.username}}</td>
+                        <td>{{user.email}}</td>
+                        <td>{{user.role.name}}</td>
+                        <td><button class="btn btn-primary" data-toggle="modal" data-target="#modal-user-edit-{{user.uid}}">Edit</button></td>
+                        <td>
+                            <form action="user-management/delete/{{user.uid}}" method="post">
+                                <button type="submit" class="btn btn-danger" onclick="return confirm('Apakah Anda yakin akan menghapus User ini?\nSemua informasi dari User akan hilang');">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                
+                <!-- MODAL USER EDIT ROLE -->
+                <div class="modal fade" id="modal-user-edit-{{user.uid}}" aria-hidden="true" aria-labelledby="exampleModalToggleLabel" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h1 class="modal-title fs-5" id="exampleModalLabel">User Information</h1>
+                                <button type="button" class="btn-close" data-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form action="user-management/edit/{{user.uid}}" method="post">
+                                
+                                <div class="modal-body">
+                                    <div class="form-group">
+                                        <label for="" class="col-form-label">Username</label>
+                                        <input type="text" placeholder="Masukkan Nama" class="form-control" name="name" value="{{user.username}}" disabled>
+                
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="" class="col-form-label">Email</label>
+                                        <input type="text" placeholder="Masukkan Nama" class="form-control" name="name" value="{{user.email}}" disabled>
+                
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="" class="col-form-label">Role</label>
+                                        <!-- <input type="text" placeholder="Masukkan Nama" class="form-control" name="name" value="{{user.role.name}}" > -->
+                                         <select name="role" id="" class="form-select">
+                                            {% for role in roles%}
+                                                <option value="{{role}}" {% if user.role.name == role %}selected{% endif%}>{{role}}</option>
+                                            {% endfor %}
+                                         </select>
+                
+                                    </div>
+                                </div>
+    
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                                    <button type="submit" class="btn btn-primary">Submit</button>
+                                </div>
+
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                {% endfor%}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block footer %}
+<footer class="text-center text-lg-start" style="background-color: grey;">
+    <div class="container d-flex justify-content-center py-5">
+    <button type="button" class="btn btn-primary btn-lg btn-floating mx-2" style="background-color: #54456b;">
+        <i class="fa fa-facebook-f"></i>
+    </button>
+    <button type="button" class="btn btn-primary btn-lg btn-floating mx-2" style="background-color: #54456b;">
+        <i class="fa fa-youtube"></i>
+    </button>
+    <button type="button" class="btn btn-primary btn-lg btn-floating mx-2" style="background-color: #54456b;">
+        <i class="fa fa-instagram"></i>
+    </button>
+    <button type="button" class="btn btn-primary btn-lg btn-floating mx-2" style="background-color: #54456b;">
+        <i class="fa fa-twitter"></i>
+    </button>
+    </div>
+
+    <!-- Copyright -->
+    <div class="text-center text-white p-3" style="background-color: rgba(0, 0, 0, 0.2);">
+    © 2024 Copyright:
+    <a class="text-white" href="https://cipamokolannextgen.com//">cipamokolannextgen.com</a>
+    </div>
+    <!-- Copyright -->
+</footer>
+{% endblock %}
+
+{% block js%}
+
+{% endblock %}
+
