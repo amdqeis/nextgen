@@ -4,9 +4,9 @@
 # ===============================================
 
 # --- Variabel konfigurasi ---
-APP_NAME="Deploy-azure"                           # Nama aplikasi
+APP_NAME="nextgen"                           # Nama aplikasi
 DOMAIN="nextgen.cipamokolandataku.com"       # Domain utama
-GIT_REPO="https://github.com/Azriel1605/Deploy-azure.git" # Ganti dengan URL GitHub kamu
+GIT_REPO="https://github.com/Azriel1605/nextgen.git" # Ganti dengan URL GitHub kamu
 
 APP_DIR="/var/www/$APP_NAME"
 BACKEND_DIR="$APP_DIR/backend"
