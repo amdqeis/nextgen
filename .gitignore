@@ -1,2 +1,5 @@
 venv
-__pycache__
+.idea/
+flask_session/
+__pycache__/
+crecedential.txt

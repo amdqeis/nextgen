@@ -1,108 +1,102 @@
 #!/bin/bash
-# ===============================================
-# Auto Deployment Script for Flask + Nginx + Certbot
-# ===============================================
 
-# --- Variabel konfigurasi ---
-APP_NAME="nextgen"                           # Nama aplikasi
-DOMAIN="nextgen.cipamokolandataku.com"       # Domain utama
-GIT_REPO="https://github.com/Azriel1605/nextgen.git" # Ganti dengan URL GitHub kamu
+##########################################
+# CONFIG
+##########################################
 
-APP_DIR="/var/www/$APP_NAME"
-BACKEND_DIR="$APP_DIR/backend"
-FRONTEND_DIR="$APP_DIR/frontend"            # Sesuaikan kalau berbeda
+APP_NAME="nextgen"                           # nama aplikasi
+DOMAIN="nextgen.cipamokolan.id"             # domain utama
+GIT_REPO="https://github.com/Azriel1605/nextgen.git" # url repo github
+PROJECT_DIR="/var/www/$APP_NAME"
 SERVICE_FILE="/etc/systemd/system/$APP_NAME.service"
-SOCK_FILE="$BACKEND_DIR/$APP_NAME.sock"
-PYTHON_ENV="$BACKEND_DIR/venv"
+NGINX_CONF="/etc/nginx/sites-available/$APP_NAME"
+VENV_DIR="$PROJECT_DIR/venv"
 
-START_PORT=8000
-END_PORT=9000
-FREE_PORT=0
+##########################################
+echo "=== DEPLOY $APP_NAME START ==="
+##########################################
 
-for ((port=$START_PORT; port<=$END_PORT; port++)); do
-  # Check if the port is in use
-  if ! ss -tuln | awk '{print $5}' | grep -q ":$port$"; then
-    FREE_PORT=$port
-    break
-  fi
-done
-
-# --- Update dan install dependensi ---
-echo "=== Update dan install dependensi ==="
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y git python3 python3-venv python3-pip nginx certbot python3-certbot-nginx
-
-# --- Clone repository ---
-echo "=== Clone repository dari GitHub ==="
-if [ ! -d "$APP_DIR" ]; then
-    sudo git clone "$GIT_REPO" "$APP_DIR"
+# --- Update / clone project ---
+if [ -d "$PROJECT_DIR" ]; then
+    echo ">>> Folder sudah ada, pulling update dari GitHub..."
+    cd "$PROJECT_DIR" || exit
+    git pull
 else
-    echo "Folder $APP_DIR sudah ada, update repo..."
-    cd "$APP_DIR" && sudo git pull
+    echo ">>> Clone repo pertama kali..."
+    git clone "$GIT_REPO" "$PROJECT_DIR"
 fi
 
-# --- Setup backend ---
-echo "=== Setup backend Flask ==="
-cd "$BACKEND_DIR"
-python3 -m venv venv
-source "$PYTHON_ENV/bin/activate"
-pip install -r requirements.txt
-pip install gunicorn
-deactivate
 
-# --- Buat service systemd ---
-echo "=== Membuat service systemd: $APP_NAME ==="
-sudo bash -c "cat > $SERVICE_FILE" <<EOF
+# --- Setup Python venv ---
+echo ">>> Membuat venv jika belum ada..."
+if [ ! -d "$VENV_DIR" ]; then
+    python3 -m venv "$VENV_DIR"
+fi
+
+echo ">>> Aktivasi venv"
+source "$VENV_DIR/bin/activate"
+
+echo ">>> Install dependencies"
+pip install --upgrade pip
+pip install -r "$PROJECT_DIR/requirements.txt"
+
+
+# --- Buat WSGI file jika belum ada ---
+if [ ! -f "$PROJECT_DIR/wsgi.py" ]; then
+    echo ">>> Membuat wsgi.py"
+    cat <<EOF > "$PROJECT_DIR/wsgi.py"
+from app import app
+
+if __name__ == "__main__":
+    app.run()
+EOF
+fi
+
+
+##########################################
+# SYSTEMD GUNICORN SERVICE
+##########################################
+
+echo ">>> Membuat systemd service untuk Gunicorn"
+
+cat <<EOF | sudo tee $SERVICE_FILE
 [Unit]
-Description=$APP_NAME Flask App
+Description=Gunicorn service for $APP_NAME
 After=network.target
 
 [Service]
-User=root
+User=www-data
 Group=www-data
-WorkingDirectory=$BACKEND_DIR
-Environment="PATH=$PYTHON_ENV/bin"
-ExecStart=$PYTHON_ENV/bin/gunicorn --workers 3 --bind unix:$SOCK_FILE app:app
+WorkingDirectory=$PROJECT_DIR
+Environment="PATH=$VENV_DIR/bin"
+ExecStart=$VENV_DIR/bin/gunicorn --workers 3 --bind 127.0.0.1:5000 wsgi:app
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable "$APP_NAME"
 sudo systemctl restart "$APP_NAME"
-sudo systemctl status "$APP_NAME" --no-pager
+sudo systemctl enable "$APP_NAME"
 
-# --- Setup frontend (jika ada) ---
-if [ -d "$FRONTEND_DIR" ]; then
-    echo "=== Build frontend ==="
-    cd "$FRONTEND_DIR"
-    sudo npm install
-    sudo npm run build
-    FRONTEND_DIST="$FRONTEND_DIR/dist"
-else
-    FRONTEND_DIST="$APP_DIR/dist"
-fi
 
-# --- Setup Nginx ---
-echo "=== Setup Nginx untuk domain $DOMAIN ==="
-NGINX_CONF="/etc/nginx/sites-available/$APP_NAME"
-sudo bash -c "cat > $NGINX_CONF" <<EOF
+##########################################
+# NGINX CONFIG
+##########################################
+
+echo ">>> Mengatur Nginx untuk domain $DOMAIN"
+
+cat <<EOF | sudo tee $NGINX_CONF
 server {
     listen 80;
-    server_name $DOMAIN www.$DOMAIN;
-
-    root $FRONTEND_DIST;
-    index index.html;
+    server_name $DOMAIN;
 
     location / {
-        try_files \$uri /index.html;
-    }
-
-    location /api {
-        proxy_pass http://unix:$SOCK_FILE;
+        proxy_pass http://127.0.0.1:5000;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
     }
 }
 EOF
@@ -110,16 +104,14 @@ EOF
 sudo ln -sf "$NGINX_CONF" /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl restart nginx
 
-# --- Setup SSL ---
-echo "=== Mengaktifkan SSL dengan Certbot ==="
-sudo certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos -m admin@$DOMAIN
-sudo systemctl enable certbot.timer
-sudo systemctl status certbot.timer --no-pager
+##########################################
+# SSL / CERTBOT
+##########################################
 
-# --- Selesai ---
-echo "==============================================="
-echo "DEPLOYMENT SELESAI!"
-echo "Aplikasi Flask aktif di: https://$DOMAIN"
-echo "Service systemd: $APP_NAME"
-echo "Directory aplikasi: $APP_DIR"
-echo "==============================================="
+echo ">>> Mengatur Certbot SSL"
+sudo certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@$DOMAIN
+
+
+##########################################
+echo "=== DEPLOY $APP_NAME DONE ==="
+##########################################
