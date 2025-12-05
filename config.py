@@ -1,7 +1,7 @@
 from datetime import timedelta
 class Config:
     SECRET_KEY = 'your_secret_key'
-    SQLALCHEMY_DATABASE_URI = 'postgresql://azriel:Ra_sy6a7e2*@31.97.67.106:5432/nextgen'
+    SQLALCHEMY_DATABASE_URI = 'postgresql://azriel:Ra_sy6a7e2*@148.230.99.88:5432/nextgen'
     # SQLALCHEMY_DATABASE_URI = 'postgresql://Azriel:Norch1605@localhost/Data Paar'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SESSION_PERMANENT = False
