@@ -3,3 +3,4 @@ venv
 flask_session/
 __pycache__/
 crecedential.txt
+.env
