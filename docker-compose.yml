@@ -1,52 +1,14 @@
+version: "3.8"
 services:
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: nextgen-web
+    build: .
+    container_name: nextgen-app 
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      TZ: Asia/Jakarta
-    expose:
-      - "8000"
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"from wsgi import app; raise SystemExit(0)\""]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
     networks:
-      - nextgen_net
-
-  caddy:
-    image: caddy:2.8-alpine
-    container_name: nextgen-caddy
-    restart: unless-stopped
-    env_file:
-      - .env
-    depends_on:
-      web:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      TZ: Asia/Jakarta
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - nextgen_caddy_data:/data
-      - nextgen_caddy_config:/config
-    networks:
-      - nextgen_net
-
-volumes:
-  nextgen_caddy_data:
-  nextgen_caddy_config:
+      - caddy_net
 
 networks:
-  nextgen_net:
-    name: nextgen_net
-    driver: bridge
+  caddy_net:
+    external: true
