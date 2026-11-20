@@ -4,3 +4,8 @@ flask_session/
 __pycache__/
 crecedential.txt
 .env
+/target/
+node_modules/
+/apps/web/dist/
+/playwright-report/
+/test-results/

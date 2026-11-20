@@ -1,0 +1,217 @@
+{
+  "primitive": {
+    "color-canvas": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.933333333,
+          0.941176471,
+          0.925490196
+        ],
+        "hex": "#eef0ec"
+      }
+    },
+    "color-surface": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.980392157,
+          0.984313725,
+          0.97254902
+        ],
+        "hex": "#fafbf8"
+      }
+    },
+    "color-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.141176471,
+          0.156862745,
+          0.125490196
+        ],
+        "hex": "#242820"
+      }
+    },
+    "color-muted": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.333333333,
+          0.364705882,
+          0.321568627
+        ],
+        "hex": "#555d52"
+      }
+    },
+    "color-border": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.77254902,
+          0.796078431,
+          0.749019608
+        ],
+        "hex": "#c5cbbf"
+      }
+    },
+    "color-line": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.866666667,
+          0.882352941,
+          0.847058824
+        ],
+        "hex": "#dde1d8"
+      }
+    },
+    "color-primary": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.188235294,
+          0.231372549,
+          0.176470588
+        ],
+        "hex": "#303b2d"
+      }
+    },
+    "color-on-primary": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "color-selected": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.933333333,
+          0.933333333,
+          0.788235294
+        ],
+        "hex": "#eeeec9"
+      }
+    },
+    "color-critical": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.541176471,
+          0.176470588,
+          0.207843137
+        ],
+        "hex": "#8a2d35"
+      }
+    },
+    "color-focus": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.258823529,
+          0.380392157,
+          0.274509804
+        ],
+        "hex": "#426146"
+      }
+    },
+    "radius-12": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "duration-140": {
+      "$type": "duration",
+      "$value": {
+        "value": 140,
+        "unit": "ms"
+      }
+    },
+    "entry-easing": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    }
+  },
+  "semantic": {
+    "canvas": {
+      "$type": "color",
+      "$value": "{primitive.color-canvas}"
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "{primitive.color-surface}"
+    },
+    "text": {
+      "$type": "color",
+      "$value": "{primitive.color-text}"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "{primitive.color-muted}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{primitive.color-border}"
+    },
+    "line": {
+      "$type": "color",
+      "$value": "{primitive.color-line}"
+    },
+    "primary": {
+      "$type": "color",
+      "$value": "{primitive.color-primary}"
+    },
+    "on-primary": {
+      "$type": "color",
+      "$value": "{primitive.color-on-primary}"
+    },
+    "selected": {
+      "$type": "color",
+      "$value": "{primitive.color-selected}"
+    },
+    "critical": {
+      "$type": "color",
+      "$value": "{primitive.color-critical}"
+    },
+    "focus": {
+      "$type": "color",
+      "$value": "{primitive.color-focus}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{primitive.radius-12}"
+    },
+    "press": {
+      "$type": "duration",
+      "$value": "{primitive.duration-140}"
+    },
+    "ease-out": {
+      "$type": "cubicBezier",
+      "$value": "{primitive.entry-easing}"
+    }
+  }
+}

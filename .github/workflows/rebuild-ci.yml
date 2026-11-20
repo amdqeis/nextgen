@@ -1,0 +1,103 @@
+name: PAAREDI rebuild
+on:
+  pull_request:
+  push:
+    branches: [production]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: |
+          rustup show
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - run: |
+          npm ci
+          npm run check:contract
+          npm run check:tokens
+          npm run lint
+          npm run build --workspace apps/web
+          npx playwright install --with-deps chromium
+      - run: |
+          docker build --build-arg "SOURCE_REVISION=$GITHUB_SHA" -f infra/Dockerfile.api -t paaredi-api:ci .
+          docker build --build-arg "SOURCE_REVISION=$GITHUB_SHA" -f infra/Dockerfile.web -t paaredi-web:ci .
+          PAAREDI_API_IMAGE=paaredi-api:ci PAAREDI_WEB_IMAGE=paaredi-web:ci bash infra/check-candidate.sh
+      - if: github.event_name == 'push'
+        run: |
+          docker save paaredi-api:ci paaredi-web:ci | gzip > paaredi-images.tar.gz
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paaredi-images
+          path: paaredi-images.tar.gz
+          retention-days: 1
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: paaredi-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: paaredi-images
+      - name: Publish tested images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker load -i paaredi-images.tar.gz
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for name in api web; do
+            tag="$repository-$name:$GITHUB_SHA"
+            docker tag "paaredi-$name:ci" "$tag"
+            docker push "$tag"
+            reference=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
+            [[ "$reference" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
+            printf 'PAAREDI_%s_IMAGE=%s\n' "${name^^}" "$reference" >> "$GITHUB_ENV"
+          done
+      - name: Release approved commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PAAREDI_SMOKE_URL: ${{ vars.PAAREDI_SMOKE_URL }}
+        run: |
+          set -euo pipefail
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/production" --jq .object.sha)
+          [[ "$tip" == "$GITHUB_SHA" ]] || { echo 'A newer commit is queued'; exit 0; }
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]]
+          [[ "$PAAREDI_SMOKE_URL" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ ]]
+          umask 077
+          credentials=$(mktemp -d)
+          trap 'rm -rf -- "$credentials"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$credentials/id"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$credentials/known_hosts"
+          ssh_args=(-p "${SSH_PORT:-22}" -i "$credentials/id" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$credentials/known_hosts")
+          stage="$DEPLOY_PATH/releases/$GITHUB_SHA"
+          tar -C infra -cf - compose.production.yml release.sh |
+            ssh "${ssh_args[@]}" -- "$SSH_USER@$SSH_HOST" "umask 077; mkdir -p '$stage' && tar -xf - -C '$stage'"
+          ssh "${ssh_args[@]}" -- "$SSH_USER@$SSH_HOST" \
+            "PAAREDI_SMOKE_URL='$PAAREDI_SMOKE_URL' bash '$stage/release.sh' '$DEPLOY_PATH' '$GITHUB_SHA' '$PAAREDI_API_IMAGE' '$PAAREDI_WEB_IMAGE'"
