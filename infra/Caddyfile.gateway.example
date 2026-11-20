@@ -1,0 +1,4 @@
+# Use the authorized candidate hostname during staging.
+paaredi-candidate.example.test {
+	reverse_proxy paaredi-v2-web:8081
+}

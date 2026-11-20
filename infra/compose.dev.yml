@@ -1,0 +1,28 @@
+name: paaredi-dev
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+    environment:
+      POSTGRES_DB: paaredi
+      POSTGRES_USER: paaredi
+      POSTGRES_PASSWORD: ${PAAREDI_DB_PASSWORD:?Set PAAREDI_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "paaredi", "-d", "paaredi"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  data:
