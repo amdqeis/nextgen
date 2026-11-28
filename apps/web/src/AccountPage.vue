@@ -20,7 +20,7 @@ async function submit() {
     await api('/auth/change-password', write('POST', form))
     auth.actor = null
     auth.csrf = ''
-    await router.replace('/')
+    await router.replace('/login')
   } catch (reason) {
     error.value = errorText(reason)
   } finally {

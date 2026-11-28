@@ -19,7 +19,7 @@ Untuk fixture format lama, ekstrak kontrak dari source atau gunakan helper teris
 
 | ID | Kebutuhan terkait | Skenario | Hasil wajib |
 | --- | --- | --- | --- |
-| AC-AUTH-001 | FR-AUTH-001, UI-001 | Buka portal pada desktop/mobile | Branding PAAREDI, login ringkas, tanpa register, statistik, atau identitas rekaan |
+| AC-AUTH-001 | FR-AUTH-001, UI-001 | Buka / dan /login pada desktop/mobile | Beranda menjelaskan fungsi PAAREDI dan menyediakan tautan ke form login terpisah. Login memakai akun petugas. |
 | AC-AUTH-002 | FR-AUTH-002, SEC-001 | Login valid/tidak valid dan akun hasil restore bcrypt | Login valid berhasil; error tidak membedakan username/password; hash tidak ada pada JSON |
 | AC-AUTH-003 | FR-AUTH-003, FR-USR-002 | Akun baru login memakai password sementara | Akses hanya profil/password/logout; request langsung ke data ditolak sebelum password diganti |
 | AC-AUTH-004 | FR-AUTH-004, SEC-005 | Reset untuk email ada/tidak ada | Bentuk/pesan umum sama; rate limit tidak bisa dihindari dengan cookie baru |

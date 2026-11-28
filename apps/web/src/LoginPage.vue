@@ -1,116 +1,219 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { motion } from 'motion-v'
-import { ArrowRight, Eye, EyeOff } from 'lucide-vue-next'
-import { useRoute, useRouter } from 'vue-router'
-import { api, auth, errorText, refreshSession, write } from './api'
-import LoadingStatus from './LoadingStatus.vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { api, ApiError, auth, errorText, refreshSession, write, type Actor } from './api'
+import { canAccessRoute, signedInHome } from './auth-routes'
+import PublicHeader from './PublicHeader.vue'
+import community from './assets/paaredi-community.svg'
 
+const props = defineProps<{ sessionPending?: boolean; sessionError?: string }>()
 const route = useRoute()
 const router = useRouter()
+const heading = ref<HTMLHeadingElement>()
+const usernameInput = ref<HTMLInputElement>()
+const passwordInput = ref<HTMLInputElement>()
+const notice = ref<HTMLElement>()
+const formFeedback = ref<HTMLElement>()
 const username = ref('')
 const password = ref('')
 const visible = ref(false)
-const pending = ref(false)
+const submitting = ref(false)
+const signedIn = ref(false)
 const error = ref('')
+const credentialsRejected = ref(false)
+const feedback = computed(() => error.value || (!submitting.value && props.sessionError) || '')
+const busy = computed(() => submitting.value || props.sessionPending)
+let signInComplete = false
+const invalid = reactive({ username: false, password: false })
+const shakes = new WeakMap<HTMLElement, Animation>()
+
+onMounted(() => (notice.value ?? heading.value)?.focus({ preventScroll: true }))
+onBeforeRouteLeave(() => !submitting.value || signInComplete)
+
+function shakeField(input: HTMLInputElement | undefined) {
+  const field = input?.parentElement
+  if (!field?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  shakes.get(field)?.cancel()
+  const shake = field.animate(
+    [0, -5, 4, -3, 2, 0].map((offset) => ({ transform: `translateX(${offset}px)` })),
+    { duration: 360, easing: 'ease-out' },
+  )
+  shakes.set(field, shake)
+}
+
+function destination(actor: Actor, next: unknown) {
+  const fallback = signedInHome(actor)
+  if (
+    actor.must_change_password ||
+    typeof next !== 'string' ||
+    !next.startsWith('/') ||
+    next.startsWith('//') ||
+    next.includes('\\')
+  ) return fallback
+
+  const match = router.resolve(next)
+  if (match.meta.public || match.name === 'not-found' || !canAccessRoute(actor, match.meta)) {
+    return fallback
+  }
+  return match.fullPath
+}
+
+function clearFieldError(field: keyof typeof invalid) {
+  invalid[field] = false
+  if (credentialsRejected.value) {
+    credentialsRejected.value = false
+    error.value = ''
+  }
+}
 
 async function submit() {
-  if (pending.value) return
-  pending.value = true
+  if (busy.value) return
   error.value = ''
+  credentialsRejected.value = false
+  invalid.username = username.value.trim() === ''
+  invalid.password = password.value === ''
+  if (invalid.username || invalid.password) {
+    await nextTick()
+    if (invalid.username) shakeField(usernameInput.value)
+    if (invalid.password) shakeField(passwordInput.value)
+    const first = invalid.username ? usernameInput.value : passwordInput.value
+    first?.focus({ preventScroll: true })
+    first?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    return
+  }
+
+  submitting.value = true
+  let checkingCredentials = false
   try {
     if (!auth.csrf) await refreshSession()
-    await api(
-      '/auth/login',
-      write('POST', { username: username.value, password: password.value }),
-    )
-    await refreshSession()
-    const next = route.query.next
-    const safe =
-      typeof next === 'string' &&
-      next.startsWith('/') &&
-      !next.startsWith('//') &&
-      !next.includes('\\')
-    await router.replace(safe ? next : '/')
+    if (!auth.actor) {
+      checkingCredentials = true
+      await api('/auth/login', write('POST', { username: username.value, password: password.value }))
+      checkingCredentials = false
+      auth.csrf = ''
+      signedIn.value = true
+      await refreshSession()
+    }
+    if (!auth.actor) throw new Error('Session unavailable')
+    signedIn.value = true
+    signInComplete = true
+    await router.replace(destination(auth.actor, route.query.next))
   } catch (reason) {
-    error.value = errorText(reason)
+    signedIn.value = false
+    signInComplete = false
+    credentialsRejected.value = checkingCredentials && reason instanceof ApiError && reason.status === 401
+    error.value = credentialsRejected.value ? 'Username atau password tidak cocok.' : errorText(reason)
+    await nextTick()
+    if (credentialsRejected.value) shakeField(passwordInput.value)
+    formFeedback.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   } finally {
-    pending.value = false
+    submitting.value = false
   }
 }
 </script>
 
 <template>
-  <main class="portal">
-    <div class="portal-brand"><span class="wordmark">PAAREDI</span></div>
-    <div class="portal-grid">
-      <section class="portal-intro" aria-labelledby="portal-title">
-        <p class="eyebrow">Portal petugas RW dan kelurahan</p>
-        <h1 id="portal-title">Pendataan anak<br />per wilayah.</h1>
-        <p>
-          Kelola data anak, pantau kelengkapan dokumen, dan susun rekap wilayah
-          dalam satu tempat.
+  <div class="public-page public-auth">
+    <PublicHeader mode="login" :locked="submitting" />
+
+    <main class="public-wrap auth-main">
+      <section class="auth-sign-in" aria-labelledby="login-title">
+        <h1 id="login-title" ref="heading" tabindex="-1">Masuk ke PAAREDI</h1>
+        <p class="auth-intro">Gunakan akun petugas RW atau kelurahan Anda.</p>
+        <p
+          v-if="route.query.expired || route.query.reset"
+          ref="notice"
+          class="auth-notice"
+          role="status"
+          tabindex="-1"
+        >
+          {{ route.query.reset ? 'Password diperbarui. Silakan masuk.' : 'Sesi berakhir. Silakan masuk kembali.' }}
         </p>
-      </section>
-      <motion.section
-        class="login-card"
-        :initial="{ opacity: 0, y: 7 }"
-        :animate="{ opacity: 1, y: 0 }"
-        :transition="{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }"
-        aria-labelledby="login-title"
-      >
-        <div class="login-copy">
-          <h2 id="login-title">Masuk</h2>
-          <p>Gunakan akun petugas Anda.</p>
-        </div>
-        <p v-if="route.query.expired" class="notice" role="status">
-          Sesi berakhir. Silakan masuk kembali.
-        </p>
-        <p v-if="route.query.reset" role="status" class="notice">
-          Password diperbarui. Silakan masuk.
-        </p>
-        <form class="stack" @submit.prevent="submit">
-          <label
-            >Username<input
-              v-model="username"
-              autocomplete="username"
-              required
-              maxlength="80"
-          /></label>
-          <label
-            >Password
-            <span class="password-field">
+
+        <form class="auth-form" novalidate @submit.prevent="submit">
+          <div class="auth-field">
+            <label for="auth-username">Username</label>
+            <div class="auth-control">
               <input
+                id="auth-username"
+                ref="usernameInput"
+                v-model="username"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                :readonly="submitting"
+                maxlength="80"
+                :aria-invalid="invalid.username || credentialsRejected || undefined"
+                :aria-describedby="invalid.username ? 'username-error' : credentialsRejected ? 'login-feedback' : undefined"
+                @input="clearFieldError('username')"
+              />
+            </div>
+            <div class="auth-message-space">
+              <Transition name="auth-feedback">
+                <p v-if="invalid.username" id="username-error" class="auth-error">
+                  Username wajib diisi.
+                </p>
+              </Transition>
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-password">Password</label>
+            <div class="auth-control auth-password">
+              <input
+                id="auth-password"
+                ref="passwordInput"
                 v-model="password"
                 :type="visible ? 'text' : 'password'"
                 autocomplete="current-password"
                 required
+                :readonly="submitting"
+                :aria-invalid="invalid.password || credentialsRejected || undefined"
+                :aria-describedby="invalid.password ? 'password-error' : credentialsRejected ? 'login-feedback' : undefined"
+                @input="clearFieldError('password')"
               />
               <button
                 type="button"
-                class="icon-button"
-                :aria-label="
-                  visible ? 'Sembunyikan password' : 'Tampilkan password'
-                "
+                class="icon-button auth-toggle"
+                :aria-label="visible ? 'Sembunyikan password' : 'Tampilkan password'"
                 :aria-pressed="visible"
                 @click="visible = !visible"
               >
-                <component :is="visible ? EyeOff : Eye" :size="18" />
+                <component :is="visible ? EyeOff : Eye" :size="17" aria-hidden="true" />
               </button>
-            </span>
-          </label>
-          <p v-if="error" class="error" role="alert">{{ error }}</p>
-          <button class="primary login-submit" :disabled="pending">
-            <span>{{ pending ? 'Memeriksa…' : 'Masuk' }}</span
-            ><ArrowRight :size="18" aria-hidden="true" />
+            </div>
+            <div ref="formFeedback" class="auth-message-space auth-form-error">
+              <Transition name="auth-feedback">
+                <p v-if="invalid.password" id="password-error" key="password" class="auth-error">
+                  Password wajib diisi.
+                </p>
+                <p v-else-if="feedback" id="login-feedback" key="server" class="auth-error" role="alert">
+                  <CircleAlert :size="15" aria-hidden="true" /> {{ feedback }}
+                </p>
+              </Transition>
+            </div>
+          </div>
+
+          <button type="submit" class="public-primary auth-submit" :aria-disabled="Boolean(busy)">
+            {{ signedIn ? 'Berhasil masuk' : submitting ? 'Memeriksa…' : sessionPending ? 'Menyiapkan sesi…' : 'Masuk' }}
+            <Check v-if="signedIn" :size="17" class="auth-success" aria-hidden="true" />
+            <LoaderCircle v-else-if="busy" :size="17" class="auth-spinner" aria-hidden="true" />
+            <ArrowRight v-else :size="17" class="public-action-icon" aria-hidden="true" />
           </button>
-          <LoadingStatus v-if="pending" label="Memeriksa akun" :inline="true" />
-          <RouterLink class="reset-link" to="/forgot-password"
-            >Lupa password?</RouterLink
-          >
+          <p class="sr-only" role="status">
+            {{ signedIn ? 'Berhasil masuk.' : submitting ? 'Memeriksa akun.' : sessionPending ? 'Menyiapkan sesi.' : '' }}
+          </p>
         </form>
-      </motion.section>
-    </div>
-    <footer class="portal-footer">Sistem pendataan anak PAAREDI</footer>
-  </main>
+
+        <RouterLink to="/forgot-password" class="public-text-link auth-recovery" :aria-disabled="submitting">
+          Lupa password?
+        </RouterLink>
+        <p class="auth-account-note">Akun petugas disiapkan oleh admin.</p>
+      </section>
+
+      <img class="auth-illustration" :src="community" alt="" width="640" height="454" />
+    </main>
+  </div>
 </template>

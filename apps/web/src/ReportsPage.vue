@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { Plus } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
 import { api, auth, errorText, type Child, type Page } from './api'
 import LoadingStatus from './LoadingStatus.vue'
+import { readReferenceDate, readRw, reportQuery } from './report-scope'
 
 interface Group {
   group?: string
@@ -16,33 +16,27 @@ interface Report {
   reference_date: string
   groups?: Group[]
   total?: number
-  metrics?: Record<string, number>
 }
 const route = useRoute()
+const router = useRouter()
 const mode = computed(
   () =>
     ({
-      '/dashboard': 'dashboard',
       '/kelompok-usia': 'age-groups',
       '/data-kb': 'kb',
       '/grafik': 'chart',
-    })[route.path] ?? 'dashboard',
+    })[route.path] ?? 'age-groups',
 )
 const title = computed(
   () =>
     ({
-      dashboard: 'Ringkasan pendataan',
       'age-groups': 'Rekap kelompok usia',
       kb: 'Rekap KB',
       chart: 'Distribusi usia',
     })[mode.value],
 )
-const queryDate = ref(
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(
-    new Date(),
-  ),
-)
-const rw = ref<number | ''>(auth.actor?.rw_scope ?? '')
+const queryDate = ref(readReferenceDate(route.query.reference_date))
+const rw = ref<number | ''>(auth.actor?.rw_scope ?? readRw(route.query.rw))
 const appliedDate = ref(queryDate.value)
 const appliedRw = ref(rw.value)
 const rwSeries = ref<Array<{ rw: number; total: number }>>()
@@ -75,13 +69,9 @@ async function load() {
   pending.value = true
   error.value = ''
   const endpoint =
-    mode.value === 'dashboard'
-      ? '/dashboard'
-      : mode.value === 'chart'
-        ? chartByRw.value
-          ? '/charts/by-rw'
-          : '/charts/age-distribution'
-        : '/reports/' + mode.value
+    mode.value === 'chart'
+      ? chartByRw.value ? '/charts/by-rw' : '/charts/age-distribution'
+      : '/reports/' + mode.value
   if (chartByRw.value) {
     try {
       const response = await api<{
@@ -95,7 +85,10 @@ async function load() {
         report.value = { reference_date: response.data.reference_date }
       }
     } catch (reason) {
-      if (!current.signal.aborted) error.value = errorText(reason)
+      if (!current.signal.aborted) {
+        report.value = undefined
+        error.value = errorText(reason)
+      }
     } finally {
       if (!current.signal.aborted) pending.value = false
     }
@@ -111,7 +104,10 @@ async function load() {
       report.value = response.data
     }
   } catch (reason) {
-    if (!current.signal.aborted) error.value = errorText(reason)
+    if (!current.signal.aborted) {
+      report.value = undefined
+      error.value = errorText(reason)
+    }
   } finally {
     if (!current.signal.aborted) pending.value = false
   }
@@ -139,10 +135,14 @@ async function loadMembers(selected: string, page = 1, selectedGender = '') {
     if (!current.signal.aborted) memberError.value = errorText(reason)
   }
 }
+const appliedQuery = computed(() => reportQuery(appliedDate.value, appliedRw.value))
 function applyFilters() {
-  appliedDate.value = queryDate.value
-  appliedRw.value = rw.value
+  return router.replace({ query: reportQuery(queryDate.value, rw.value) })
 }
+watch([() => route.query.reference_date, () => route.query.rw], ([date, district]) => {
+  queryDate.value = appliedDate.value = readReferenceDate(date)
+  rw.value = appliedRw.value = auth.actor?.rw_scope ?? readRw(district)
+})
 watch([filters, chartByRw], () => void load(), { immediate: true })
 onUnmounted(() => {
   request?.abort()
@@ -151,13 +151,6 @@ onUnmounted(() => {
 const max = computed(() =>
   Math.max(1, ...(report.value?.groups ?? []).map((group) => group.total)),
 )
-const metricLabels: Record<string, string> = {
-  count_l: 'Laki-laki',
-  count_p: 'Perempuan',
-  akte: 'Memiliki akta kelahiran',
-  kia: 'Memiliki KIA',
-  ktp: 'Memiliki KTP',
-}
 </script>
 
 <template>
@@ -170,30 +163,23 @@ const metricLabels: Record<string, string> = {
         <h1>{{ title }}</h1>
         <p>Data berdasarkan wilayah dan tanggal acuan.</p>
       </div>
-      <RouterLink
-        v-if="mode === 'dashboard'"
-        class="button primary"
-        to="/data-anak/baru"
-        ><Plus :size="18" />Tambah anak</RouterLink
-      >
       <a
-        v-else-if="mode !== 'chart' && report && !pending"
+        v-if="mode !== 'chart' && report && !pending"
         class="button"
         :href="'/api/v1/excel/reports/' + mode + '?' + filters"
         >Unduh rekap Excel</a
       >
     </header>
     <nav
-      v-if="mode !== 'dashboard'"
       aria-label="Jenis rekap"
       class="report-tabs"
     >
-      <RouterLink to="/kelompok-usia">Kelompok usia</RouterLink
-      ><RouterLink to="/data-kb">Rekap KB</RouterLink
-      ><RouterLink to="/grafik">Grafik usia</RouterLink>
+      <RouterLink :to="{ path: '/kelompok-usia', query: appliedQuery }">Kelompok usia</RouterLink
+      ><RouterLink :to="{ path: '/data-kb', query: appliedQuery }">Rekap KB</RouterLink
+      ><RouterLink :to="{ path: '/grafik', query: appliedQuery }">Grafik usia</RouterLink>
     </nav>
     <form class="panel toolbar report-filters" @submit.prevent="applyFilters">
-      <label>Tanggal acuan<input v-model="queryDate" type="date" /></label>
+      <label>Tanggal acuan<input v-model="queryDate" type="date" required /></label>
       <label v-if="!chartByRw"
         >Wilayah<select v-model="rw" :disabled="Boolean(auth.actor?.rw_scope)">
           <option value="">Semua RW</option>
@@ -219,24 +205,7 @@ const metricLabels: Record<string, string> = {
       :inline="Boolean(report)"
     />
     <template v-if="report">
-      <div v-if="report.metrics" class="dashboard-grid">
-        <article class="panel total-panel">
-          <p>Total anak tercatat</p>
-          <strong>{{ number.format(report.metrics.total) }}</strong>
-          <p>Per {{ report.reference_date }}</p>
-          <RouterLink class="button" to="/data-anak">Buka data anak</RouterLink>
-        </article>
-        <section class="panel metric-panel">
-          <h2>Kelengkapan dan demografi</h2>
-          <dl>
-            <template v-for="(label, key) in metricLabels" :key="key"
-              ><dt>{{ label }}</dt>
-              <dd>{{ number.format(report.metrics[key]) }}</dd></template
-            >
-          </dl>
-        </section>
-      </div>
-      <article v-else-if="rwSeries" class="panel">
+      <article v-if="rwSeries" class="panel">
         <div class="table-heading">
           <b>Jumlah catatan per RW</b
           ><span>Per {{ report.reference_date }}</span>
@@ -315,6 +284,7 @@ const metricLabels: Record<string, string> = {
                 <th scope="row">
                   <button
                     v-if="item.group && item.total"
+                    :disabled="pending"
                     class="quiet"
                     @click="loadMembers(item.group)"
                   >
@@ -324,6 +294,7 @@ const metricLabels: Record<string, string> = {
                 <td v-if="mode !== 'chart'">
                   <button
                     v-if="item.group && item.count_l"
+                    :disabled="pending"
                     class="quiet"
                     :aria-label="'Laki-laki usia ' + item.group"
                     @click="loadMembers(item.group, 1, 'L')"
@@ -334,6 +305,7 @@ const metricLabels: Record<string, string> = {
                 <td v-if="mode !== 'chart'">
                   <button
                     v-if="item.group && item.count_p"
+                    :disabled="pending"
                     class="quiet"
                     :aria-label="'Perempuan usia ' + item.group"
                     @click="loadMembers(item.group, 1, 'P')"
@@ -380,6 +352,7 @@ const metricLabels: Record<string, string> = {
             >
               Sebelumnya
             </button>
+            <span>{{ members.pagination.page }} / {{ members.pagination.total_pages }}</span>
             <button
               :disabled="
                 members.pagination.page >= members.pagination.total_pages
