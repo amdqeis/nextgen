@@ -8,8 +8,8 @@ Semua kebutuhan pada dokumen ini wajib untuk v1. Cakupan akses mengikuti [matrik
 
 | Halaman | URL target | Akses |
 | --- | --- | --- |
-| Portal masuk | / | Publik; akun yang sudah login diarahkan sesuai statusnya |
-| Alias masuk | /home, /login | Redirect ke portal tanpa menggandakan form |
+| Beranda PAAREDI | /, /home | Publik; pengguna dengan sesi aktif diarahkan sesuai status akun |
+| Masuk | /login | Form masuk khusus petugas |
 | Lupa password | /forgot-password | Publik |
 | Konfirmasi OTP dan password baru | /forgot-password/verify | Publik dengan challenge reset |
 | Ganti password | /change-password | Seluruh akun login |
@@ -34,7 +34,7 @@ Alur utama: portal -> login -> penggantian password wajib jika berlaku -> dashbo
 
 | ID | Kebutuhan | Perilaku yang diterima |
 | --- | --- | --- |
-| FR-AUTH-001 | Portal masuk ringkas | Tampilkan PAAREDI, satu kalimat fungsi portal, username, password, tombol Masuk, dan tautan lupa password; tanpa registrasi, statistik publik, atau testimonial |
+| FR-AUTH-001 | Beranda dan halaman masuk | Beranda menjelaskan fungsi PAAREDI dan menyediakan tautan masuk. Halaman /login menampilkan username, password, tombol Masuk, dan tautan lupa password. Akun dibuat oleh admin. |
 | FR-AUTH-002 | Login nyata | Verifikasi akun/hash melalui Rust; kondisi memuat mencegah kirim ganda; kesalahan kredensial bersifat umum |
 | FR-AUTH-003 | Password sementara | Semua akun baru diberi must_change_password; sebelum diganti hanya sesi, profil, ganti password, dan logout dapat diakses |
 | FR-AUTH-004 | Permintaan reset | Menerima email dan memberikan pesan umum tanpa mengonfirmasi keberadaan akun; pengiriman menggunakan SMTP nyata |

@@ -1,0 +1,109 @@
+/* PAAREDI operational dashboard motion layer.
+ * Scope: .overview-dashboard
+ * Contracts: .overview-enter, .overview-control, .overview-bar, .overview-action-icon
+ * Tokens: --press (default 140ms), --ease-out (default cubic-bezier(0.22, 1, 0.36, 1)), --focus (default #426146)
+ */
+
+@keyframes overview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.overview-dashboard .overview-enter {
+  animation: overview-enter 240ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1))
+    var(--overview-enter-delay, 0ms) both;
+}
+
+.overview-dashboard .overview-control {
+  transition:
+    transform var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.overview-dashboard .overview-control:focus-visible {
+  outline: 2px solid var(--focus, #426146);
+  outline-offset: 3px;
+}
+
+.overview-dashboard .overview-control:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.97);
+}
+
+.overview-dashboard .overview-control:disabled,
+.overview-dashboard .overview-control[aria-disabled='true'] {
+  transform: none;
+  cursor: default;
+}
+
+.overview-dashboard .overview-bar {
+  transition:
+    width 320ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    height 320ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.overview-dashboard .overview-action-icon {
+  display: inline-flex;
+  align-items: center;
+  transition: transform var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .overview-dashboard .overview-control:hover:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(-1px);
+  }
+
+  .overview-dashboard .overview-control:active:not(:disabled):not([aria-disabled='true']) {
+    transform: scale(0.97);
+  }
+
+  .overview-dashboard .overview-control:hover:not(:disabled):not([aria-disabled='true']) .overview-action-icon,
+  .overview-dashboard .overview-control:focus-visible .overview-action-icon {
+    transform: translateX(3px);
+  }
+
+  .overview-dashboard .overview-control:active:not(:disabled):not([aria-disabled='true']) .overview-action-icon {
+    transform: translateX(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-dashboard .overview-enter {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .overview-dashboard .overview-control {
+    transition:
+      background-color var(--press, 140ms) linear,
+      border-color var(--press, 140ms) linear,
+      color var(--press, 140ms) linear;
+  }
+
+  .overview-dashboard .overview-control:hover:not(:disabled):not([aria-disabled='true']),
+  .overview-dashboard .overview-control:active:not(:disabled):not([aria-disabled='true']) {
+    transform: none;
+  }
+
+  .overview-dashboard .overview-bar {
+    transition: none;
+  }
+
+  .overview-dashboard .overview-action-icon,
+  .overview-dashboard .overview-control:hover:not(:disabled):not([aria-disabled='true']) .overview-action-icon,
+  .overview-dashboard .overview-control:focus-visible .overview-action-icon,
+  .overview-dashboard .overview-control:active:not(:disabled):not([aria-disabled='true']) .overview-action-icon {
+    transition: none;
+    transform: none;
+  }
+}

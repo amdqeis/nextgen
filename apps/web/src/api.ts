@@ -29,9 +29,10 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   const method = init.method ?? 'GET'
+  const sessionCsrf = auth.csrf
   if (init.body && typeof init.body === 'string')
     headers.set('Content-Type', 'application/json')
-  if (method !== 'GET') headers.set('X-CSRF-Token', auth.csrf)
+  if (method !== 'GET') headers.set('X-CSRF-Token', sessionCsrf)
   const response = await fetch('/api/v1' + path, {
     ...init,
     headers,
@@ -39,8 +40,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    const wasSignedIn = Boolean(auth.actor)
-    if (response.status === 401) {
+    if (response.status === 401 && auth.csrf === sessionCsrf && !init.signal?.aborted) {
+      const wasSignedIn = Boolean(auth.actor)
       auth.actor = null
       auth.csrf = ''
       if (wasSignedIn) window.dispatchEvent(new Event('paaredi:expired'))
@@ -55,10 +56,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T
 }
 
-export async function refreshSession() {
+export async function refreshSession(signal?: AbortSignal) {
+  const sessionCsrf = auth.csrf
   const { data } = await api<{
     data: { user: Actor | null; csrf_token: string }
-  }>('/auth/session')
+  }>('/auth/session', { signal })
+  if (signal?.aborted || auth.csrf !== sessionCsrf) return
   auth.actor = data.user
   auth.csrf = data.csrf_token
 }

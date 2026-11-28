@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import { MotionConfig } from 'motion-v'
 import { api, auth, errorText, refreshSession, write } from './api'
+import { signedInHome } from './auth-routes'
 
 const router = useRouter()
 const route = useRoute()
@@ -22,10 +23,26 @@ const booting = ref(true)
 const bootError = ref('')
 const signingOut = ref(false)
 const menu = ref<HTMLDialogElement>()
+const dock = ref<HTMLElement>()
 const actionError = ref('')
-const collapsed = ref(localStorage.getItem('paaredi:rail') === 'compact')
+const isDashboard = computed(() => route.path === '/dashboard')
+const isPublicEntry = computed(() => Boolean(route.meta.public))
+const isResetRoute = computed(() => route.name === 'password-reset')
+const publicEntryProps = computed(() =>
+  route.name === 'login' || isResetRoute.value
+    ? { sessionPending: booting.value, sessionError: bootError.value }
+    : {},
+)
+const railPreference = ref(localStorage.getItem('paaredi:rail'))
+const collapsed = computed({
+  get: () => railPreference.value ? railPreference.value === 'compact' : isDashboard.value,
+  set: (value: boolean) => {
+    railPreference.value = value ? 'compact' : 'expanded'
+    localStorage.setItem('paaredi:rail', railPreference.value)
+  },
+})
 const main = ref<HTMLElement>()
-const bootPath = window.location.pathname + window.location.search
+const bootPath = window.location.pathname + window.location.search + window.location.hash
 const links = computed(() => {
   const actor = auth.actor
   const items = []
@@ -47,8 +64,31 @@ const links = computed(() => {
   items.push({ path: '/account', label: 'Akun saya', icon: UserRound })
   return items
 })
-watch(collapsed, (value) =>
-  localStorage.setItem('paaredi:rail', value ? 'compact' : 'expanded'),
+function navigationTarget(path: string) {
+  const { reference_date, rw } = route.query
+  if (path === '/dashboard' || path === '/kelompok-usia')
+    return { path, query: { reference_date, rw } }
+  if (path === '/data-anak') return { path, query: { rw } }
+  return path
+}
+
+function keepFocusAboveDock(event: FocusEvent) {
+  const target = event.target
+  if (!(target instanceof HTMLElement) || target === main.value || !dock.value?.offsetHeight) return
+
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || !dock.value?.offsetHeight) return
+    const bottom = target.getBoundingClientRect().bottom
+    const space = dock.value.getBoundingClientRect().top - bottom
+    if (space < 8) window.scrollBy({ top: 8 - space, behavior: 'instant' })
+  })
+}
+
+watch(
+  () => Boolean(auth.actor || auth.csrf),
+  (ready) => {
+    if (ready) bootError.value = ''
+  },
 )
 watch(
   () => route.path,
@@ -63,7 +103,15 @@ async function start() {
   try {
     await refreshSession()
     await router.isReady()
-    await router.replace(bootPath)
+    const actor = auth.actor
+    const current = router.currentRoute.value
+    if (!actor || !current.meta.public) return
+
+    const resumeBootTarget =
+      current.name === 'login' &&
+      current.query.next === bootPath &&
+      !router.resolve(bootPath).meta.public
+    await router.replace(resumeBootTarget ? bootPath : signedInHome(actor))
   } catch (error) {
     bootError.value = errorText(error)
   } finally {
@@ -93,15 +141,21 @@ void start()
 
 <template>
   <MotionConfig reduced-motion="user">
-    <main v-if="booting || bootError" class="boot">
+    <main v-if="(booting || bootError) && !isPublicEntry" class="boot">
       <p v-if="booting" role="status">Memuat PAAREDI…</p>
       <div v-else role="alert">
         <p>{{ bootError }}</p>
         <button @click="start">Coba lagi</button>
       </div>
     </main>
-    <RouterView v-else-if="!auth.actor" />
-    <div v-else class="shell" :class="{ collapsed }">
+    <RouterView v-else-if="isPublicEntry || !auth.actor" v-slot="{ Component }">
+      <component
+        :is="Component"
+        v-bind="publicEntryProps"
+        v-on="isResetRoute ? { 'retry-session': start } : {}"
+      />
+    </RouterView>
+    <div v-else class="shell" :class="{ collapsed, 'dashboard-shell': isDashboard }">
       <a href="#workspace" class="skip">Lewati ke konten</a>
       <aside class="rail">
         <div class="rail-heading">
@@ -121,7 +175,7 @@ void start()
           <RouterLink
             v-for="item in links"
             :key="item.path"
-            :to="item.path"
+            :to="navigationTarget(item.path)"
             :aria-label="item.label"
             :title="item.label"
           >
@@ -141,11 +195,11 @@ void start()
           }}</span>
         </button>
       </aside>
-      <nav class="mobile-dock" aria-label="Navigasi seluler">
+      <nav ref="dock" class="mobile-dock" aria-label="Navigasi seluler">
         <RouterLink
           v-for="item in links.slice(0, 3)"
           :key="item.path"
-          :to="item.path"
+          :to="navigationTarget(item.path)"
           :aria-label="item.label"
         >
           <component :is="item.icon" :size="20" aria-hidden="true" /><span>{{
@@ -165,7 +219,7 @@ void start()
           <RouterLink
             v-for="item in links"
             :key="item.path"
-            :to="item.path"
+            :to="navigationTarget(item.path)"
             @click="menu?.close()"
             >{{ item.label }}</RouterLink
           >
@@ -177,7 +231,13 @@ void start()
           Keluar
         </button>
       </dialog>
-      <main id="workspace" ref="main" class="workspace" tabindex="-1">
+      <main
+        id="workspace"
+        ref="main"
+        class="workspace"
+        tabindex="-1"
+        @focusin="keepFocusAboveDock"
+      >
         <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
         <RouterView v-slot="{ Component }"
           ><component :is="Component" :key="route.path"

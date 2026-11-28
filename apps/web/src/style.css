@@ -148,99 +148,12 @@ label small {
   font-weight: 850;
   white-space: nowrap;
 }
-.portal {
-  width: min(100% - 96px, 1200px);
-  margin: auto;
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 28px;
-}
-.portal-brand {
-  padding: 34px 0 8px;
-}
-.portal-brand .wordmark {
-  font-size: 1.04rem;
-}
-.portal-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: clamp(36px, 7vw, 112px);
-  align-items: center;
-}
-.portal-intro {
-  min-width: 0;
-  border-top: 1px solid #9fa99c;
-  padding: 24px 0 46px;
-  position: relative;
-}
-.portal-intro::after {
-  content: '';
-  display: block;
-  height: 44px;
-  margin-top: 42px;
-  background: repeating-linear-gradient(transparent 0 10px, #cdd3c7 10px 11px);
-}
-.portal-intro h1 {
-  font-size: clamp(2.7rem, 6.8vw, 6rem);
-  margin: 20px 0 18px;
-  line-height: 0.94;
-}
-.portal-intro p:last-of-type {
-  max-width: 37ch;
-  color: var(--muted);
-  font-size: clamp(1rem, 1.4vw, 1.18rem);
-}
-.login-card {
-  background: var(--surface);
-  padding: clamp(22px, 3.6vw, 42px);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 16px 42px #303b2d0a;
-}
-.login-copy {
-  margin-bottom: 26px;
-}
-.login-copy h2 {
-  font-size: 1.95rem;
-}
-.login-copy p {
-  color: var(--muted);
-  margin-top: 4px;
-}
-.password-field {
-  position: relative;
-  display: block;
-}
-.password-field input {
-  padding-right: 46px;
-}
-.password-field button {
-  position: absolute;
-  right: 2px;
-  top: 0;
-}
-.login-submit {
-  justify-content: space-between;
-  min-height: 48px;
-  margin-top: 4px;
-  width: 100%;
-}
-.portal-footer {
-  font-size: 0.82rem;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  padding: 16px 0 24px;
-}
 .stack {
   display: grid;
   gap: 16px;
 }
 .stack button {
   justify-self: start;
-}
-.stack .login-submit {
-  justify-self: stretch;
 }
 .boot {
   display: grid;
@@ -662,30 +575,6 @@ dialog h2 {
   }
 }
 @media (max-width: 800px) {
-  .portal {
-    width: min(100% - 44px, 565px);
-    gap: 20px;
-  }
-  .portal-brand {
-    padding-top: 22px;
-  }
-  .portal-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .portal-intro {
-    padding: 15px 0 0;
-  }
-  .portal-intro h1 {
-    margin: 11px 0;
-    font-size: clamp(2.15rem, 8vw, 4rem);
-  }
-  .portal-intro::after {
-    display: none;
-  }
-  .login-card {
-    padding: 22px;
-  }
   .shell,
   .shell.collapsed {
     display: block;
@@ -736,13 +625,6 @@ input[type='file'] {
   padding: 7px;
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.reset-link {
-  justify-self: start;
-}
-.reset-page {
-  width: min(100% - 32px, 510px);
-  margin: 40px auto;
 }
 .mobile-dock {
   display: none;

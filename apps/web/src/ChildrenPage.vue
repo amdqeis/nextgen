@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   ArrowDownUp,
   ArrowLeft,
@@ -17,8 +18,10 @@ import {
   type Page,
 } from './api'
 import LoadingStatus from './LoadingStatus.vue'
+import { readRw } from './report-scope'
 import WorkbookFlow from './WorkbookFlow.vue'
 
+const route = useRoute()
 const result = ref<Page<Child>>()
 const workbook = ref<HTMLDialogElement>()
 const compact = ref(
@@ -35,7 +38,7 @@ const search = ref('')
 const submitted = ref('')
 const page = ref(1)
 const size = ref(10)
-const rw = ref<number | ''>(auth.actor?.rw_scope ?? '')
+const rw = ref<number | ''>(auth.actor?.rw_scope ?? readRw(route.query.rw))
 const rt = ref<number | ''>('')
 const sort = ref('id')
 const direction = ref('asc')
