@@ -334,13 +334,17 @@ async fn backup(
 }
 
 fn invalid_workbook() -> Error {
-    Error::bad("Workbook tidak valid, berisi formula, atau melebihi batas pemrosesan.")
+    Error::bad(
+        "Workbook .xlsx rusak atau tidak dapat dibaca. Buka dan simpan ulang sebagai file .xlsx standar tanpa proteksi, lalu unggah kembali.",
+    )
 }
 
 fn check_archive(bytes: &[u8]) -> Result<bool> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid_workbook())?;
     if zip.len() > 256 {
-        return Err(invalid_workbook());
+        return Err(Error::bad(
+            "Workbook melebihi batas entri arsip (maksimal 256 entri). Simpan ulang sebagai file .xlsx baru yang bersih lalu unggah kembali.",
+        ));
     }
     let mut remaining = MAX_EXPANDED;
     let mut date1904 = false;
@@ -348,11 +352,18 @@ fn check_archive(bytes: &[u8]) -> Result<bool> {
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| invalid_workbook())?;
         let name = entry.name().to_owned();
-        if !names.insert(name.clone())
-            || name.to_lowercase().contains("vbaproject")
-            || entry.size() > remaining as u64
-        {
+        if !names.insert(name.clone()) {
             return Err(invalid_workbook());
+        }
+        if name.to_lowercase().contains("vbaproject") {
+            return Err(Error::bad(
+                "Workbook mengandung makro VBA yang tidak diizinkan. Simpan ulang sebagai workbook .xlsx biasa tanpa makro lalu unggah kembali.",
+            ));
+        }
+        if entry.size() > remaining as u64 {
+            return Err(Error::bad(
+                "Ukuran isi workbook melebihi batas 256 MiB saat dibuka. Kurangi jumlah data atau gambar lalu unggah kembali.",
+            ));
         }
         let mut body = Vec::new();
         entry
@@ -362,7 +373,11 @@ fn check_archive(bytes: &[u8]) -> Result<bool> {
             .map_err(|_| invalid_workbook())?;
         remaining = remaining
             .checked_sub(body.len())
-            .ok_or_else(invalid_workbook)?;
+            .ok_or_else(|| {
+                Error::bad(
+                    "Ukuran isi workbook melebihi batas 256 MiB saat dibuka. Kurangi jumlah data atau gambar lalu unggah kembali.",
+                )
+            })?;
         if name == "xl/workbook.xml"
             || (name.starts_with("xl/worksheets/") && name.ends_with(".xml"))
         {
@@ -371,7 +386,11 @@ fn check_archive(bytes: &[u8]) -> Result<bool> {
             loop {
                 match xml.read_event().map_err(|_| invalid_workbook())? {
                     Event::Start(node) | Event::Empty(node) => match node.local_name().as_ref() {
-                        b"f" => return Err(invalid_workbook()),
+                        b"f" => {
+                            return Err(Error::bad(
+                                "Workbook berisi formula Excel yang tidak diizinkan. Ubah semua sel formula menjadi nilai biasa (Paste Values), simpan .xlsx, lalu unggah kembali.",
+                            ));
+                        }
                         b"workbookPr" if name == "xl/workbook.xml" => {
                             let value = node
                                 .try_get_attribute("date1904")
@@ -399,7 +418,9 @@ fn check_archive(bytes: &[u8]) -> Result<bool> {
                                     .parse::<usize>()
                                     .map_err(|_| invalid_workbook())?;
                                 if row > MAX_ROWS + 1 || col > 64 {
-                                    return Err(invalid_workbook());
+                                    return Err(Error::bad(
+                                        "Workbook melebihi batas 100.000 baris atau 64 kolom. Hapus baris/kolom kosong berlebih lalu unggah kembali.",
+                                    ));
                                 }
                             }
                         }
@@ -523,6 +544,11 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
             .enumerate()
             .all(|(index, name)| headers.get(index).and_then(Data::get_string) == Some(*name))
     {
+        if kind == "import" {
+            return Err(Error::bad(
+                "Header workbook tidak sesuai. Pastikan baris 1 dimulai dari kolom A1 dengan urutan: No, Nama Orang Tua, Nama Anak, NIK, Jenis Kelamin, Tanggal Lahir, Alamat, RT, RW.",
+            ));
+        }
         return Err(Error::bad(
             "Header workbook tidak sesuai dengan jenis operasi.",
         ));
@@ -673,9 +699,22 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
             Ok(_) => {}
             Err(error) => {
                 if let Some(fields) = error.3.and_then(|value| value.as_object().cloned()) {
-                    for key in fields.keys() {
-                        preview.error(number, key, "Periksa nilai pada kolom ini.");
+                    for (key, messages) in fields {
+                        let detail = messages
+                            .as_array()
+                            .and_then(|list| list.first())
+                            .and_then(|item| item.as_str())
+                            .unwrap_or("Periksa nilai pada kolom ini.");
+                        preview.error(number, &key, detail);
                     }
+                } else if error.0 == StatusCode::FORBIDDEN {
+                    let message = match actor.scope() {
+                        Ok(Some(scope)) => format!(
+                            "RW di luar cakupan operator Anda (hanya RW {scope}). Ubah kolom RW menjadi {scope} atau kosongkan."
+                        ),
+                        _ => error.2.to_owned(),
+                    };
+                    preview.error(number, "rw", &message);
                 } else {
                     preview.error(number, "rw", error.2);
                 }
@@ -700,21 +739,38 @@ async fn upload(mut parts: Multipart) -> Result<Vec<u8>> {
         .next_field()
         .await
         .map_err(|_| invalid_workbook())?
-        .ok_or_else(invalid_workbook)?;
-    if part.name() != Some("file")
-        || !part
-            .file_name()
-            .is_some_and(|name| name.to_ascii_lowercase().ends_with(".xlsx"))
+        .ok_or_else(|| {
+            Error::bad("File workbook tidak ditemukan. Pilih file .xlsx lalu coba lagi.")
+        })?;
+    if part.name() != Some("file") {
+        return Err(Error::bad(
+            "File workbook tidak ditemukan. Pilih file .xlsx lalu coba lagi.",
+        ));
+    }
+    if !part
+        .file_name()
+        .is_some_and(|name| name.to_ascii_lowercase().ends_with(".xlsx"))
     {
-        return Err(invalid_workbook());
+        return Err(Error::bad(
+            "Format file tidak didukung. Pilih file Excel berformat .xlsx.",
+        ));
     }
     let bytes = part.bytes().await.map_err(|_| invalid_workbook())?;
-    if bytes.len() > MAX_FILE
-        || parts
-            .next_field()
-            .await
-            .map_err(|_| invalid_workbook())?
-            .is_some()
+    if bytes.is_empty() {
+        return Err(Error::bad(
+            "File workbook kosong (0 byte). Pastikan file .xlsx berisi data lalu unggah kembali.",
+        ));
+    }
+    if bytes.len() > MAX_FILE {
+        return Err(Error::bad(
+            "Ukuran file melebihi batas 25 MiB. Kurangi jumlah baris atau pisahkan menjadi beberapa file .xlsx.",
+        ));
+    }
+    if parts
+        .next_field()
+        .await
+        .map_err(|_| invalid_workbook())?
+        .is_some()
     {
         return Err(invalid_workbook());
     }
@@ -773,9 +829,23 @@ async fn stage(
         .collect();
         let mut seen = HashSet::new();
         for (row, nik) in nikk {
-            if existing.contains(&nik) || !seen.insert(nik) {
+            let in_db = existing.contains(&nik);
+            let in_file = !seen.insert(nik);
+            if in_db || in_file {
                 duplicate = true;
-                preview.warn(row, "nik", "NIK duplikat. Data akan tetap ditambahkan.");
+                let message = match (in_db, in_file) {
+                    (true, true) => {
+                        "NIK duplikat (sudah ada di database dan berulang di workbook ini). Data akan tetap ditambahkan jika disetujui."
+                    }
+                    (true, false) => {
+                        "NIK sudah terdaftar di database. Data akan tetap ditambahkan jika disetujui."
+                    }
+                    (false, true) => {
+                        "NIK duplikat dengan baris lain di workbook ini. Data akan tetap ditambahkan jika disetujui."
+                    }
+                    _ => unreachable!(),
+                };
+                preview.warn(row, "nik", message);
             }
         }
     }

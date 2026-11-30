@@ -6,8 +6,16 @@ import './landing-home.css'
 import community from './assets/paaredi-community.svg'
 import paarediMark from './assets/paaredi-mark.svg'
 import neighborhood from './assets/paaredi-neighborhood.webp'
+import { useScrollReveal } from './useScrollReveal'
 
 const touchPressed = ref(false)
+const scopeCopyEl = ref<HTMLElement | null>(null)
+const pillarEls = ref<HTMLElement[]>([])
+const runwayEl = ref<HTMLElement | null>(null)
+
+useScrollReveal(scopeCopyEl)
+useScrollReveal(pillarEls)
+useScrollReveal(runwayEl)
 
 const scopes = [
   {
@@ -86,7 +94,7 @@ const scopes = [
       </section>
 
       <section class="public-wrap landing-scope" aria-labelledby="scope-title">
-        <div class="landing-scope-copy">
+        <div ref="scopeCopyEl" class="landing-scope-copy" data-scroll-reveal="true">
           <h2 id="scope-title">Catatan wilayah dalam satu tempat</h2>
           <p class="landing-scope-intro">
             Petugas RW mengelola catatan di wilayahnya sendiri. Admin kelurahan dapat melihat
@@ -94,14 +102,21 @@ const scopes = [
           </p>
 
           <ul class="landing-pillars">
-            <li v-for="item in scopes" :key="item.title" class="landing-pillar">
+            <li
+              v-for="(item, index) in scopes"
+              :key="item.title"
+              ref="pillarEls"
+              class="landing-pillar"
+              data-scroll-reveal="true"
+              :style="{ '--reveal-delay': `${index * 45}ms` }"
+            >
               <h3>{{ item.title }}</h3>
               <p>{{ item.detail }}</p>
             </li>
           </ul>
         </div>
 
-        <div class="landing-runway">
+        <div ref="runwayEl" class="landing-runway" data-scroll-reveal="true">
           <div class="landing-runway-stage">
             <div class="landing-parallax-back" aria-hidden="true"></div>
             <img

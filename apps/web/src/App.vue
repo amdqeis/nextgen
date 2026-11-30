@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   Archive,
@@ -16,6 +16,7 @@ import {
 import { MotionConfig } from 'motion-v'
 import { api, auth, errorText, refreshSession, write } from './api'
 import { signedInHome } from './auth-routes'
+import './admin-ui.css'
 
 const router = useRouter()
 const route = useRoute()
@@ -33,16 +34,80 @@ const publicEntryProps = computed(() =>
     ? { sessionPending: booting.value, sessionError: bootError.value }
     : {},
 )
-const railPreference = ref(localStorage.getItem('paaredi:rail'))
-const collapsed = computed({
-  get: () => railPreference.value ? railPreference.value === 'compact' : isDashboard.value,
-  set: (value: boolean) => {
-    railPreference.value = value ? 'compact' : 'expanded'
-    localStorage.setItem('paaredi:rail', railPreference.value)
-  },
-})
+const RAIL_STORAGE_KEY = 'paaredi:rail'
+function readRailPreference(): boolean {
+  try {
+    return localStorage.getItem(RAIL_STORAGE_KEY) === 'compact'
+  } catch {
+    return false
+  }
+}
+const collapsed = ref(readRailPreference())
+function toggleRail() {
+  collapsed.value = !collapsed.value
+  activeTooltip.value = ''
+  try {
+    localStorage.setItem(RAIL_STORAGE_KEY, collapsed.value ? 'compact' : 'expanded')
+  } catch {
+    // Ignore storage write errors in restricted contexts.
+  }
+}
+
+const activeTooltip = ref('')
+let tooltipTimer: ReturnType<typeof setTimeout> | undefined
+let warmTimer: ReturnType<typeof setTimeout> | undefined
+let tooltipWarm = false
+
+function clearTooltipTimers() {
+  if (tooltipTimer) {
+    clearTimeout(tooltipTimer)
+    tooltipTimer = undefined
+  }
+  if (warmTimer) {
+    clearTimeout(warmTimer)
+    warmTimer = undefined
+  }
+}
+
+function showRailTooltip(key: string, immediate = false) {
+  if (!collapsed.value) return
+  if (tooltipTimer) {
+    clearTimeout(tooltipTimer)
+    tooltipTimer = undefined
+  }
+  if (warmTimer) {
+    clearTimeout(warmTimer)
+    warmTimer = undefined
+  }
+  if (immediate || tooltipWarm) {
+    tooltipWarm = true
+    activeTooltip.value = key
+    return
+  }
+  tooltipTimer = setTimeout(() => {
+    tooltipWarm = true
+    activeTooltip.value = key
+  }, 380)
+}
+
+function hideRailTooltip() {
+  if (tooltipTimer) {
+    clearTimeout(tooltipTimer)
+    tooltipTimer = undefined
+  }
+  activeTooltip.value = ''
+  if (warmTimer) clearTimeout(warmTimer)
+  warmTimer = setTimeout(() => {
+    tooltipWarm = false
+  }, 1200)
+}
+
+onUnmounted(clearTooltipTimers)
+
 const main = ref<HTMLElement>()
 const bootPath = window.location.pathname + window.location.search + window.location.hash
+const REPORT_PATHS = new Set(['/rekap', '/kelompok-usia', '/data-kb', '/grafik'])
+const isReportsRoute = computed(() => REPORT_PATHS.has(route.path))
 const links = computed(() => {
   const actor = auth.actor
   const items = []
@@ -50,7 +115,7 @@ const links = computed(() => {
     items.push(
       { path: '/dashboard', label: 'Ringkasan', icon: LayoutDashboard },
       { path: '/data-anak', label: 'Data anak', icon: ClipboardList },
-      { path: '/kelompok-usia', label: 'Rekap', icon: BarChart3 },
+      { path: '/rekap', label: 'Rekap', icon: BarChart3 },
     )
     if (['ADMIN', 'SUPERADMIN'].includes(actor.role))
       items.push({
@@ -64,12 +129,20 @@ const links = computed(() => {
   items.push({ path: '/account', label: 'Akun saya', icon: UserRound })
   return items
 })
+function isNavItemActive(path: string) {
+  if (path === '/rekap') return isReportsRoute.value
+  if (path === '/data-anak') return route.path.startsWith('/data-anak')
+  return false
+}
 function navigationTarget(path: string) {
   const { reference_date, rw } = route.query
-  if (path === '/dashboard' || path === '/kelompok-usia')
+  if (path === '/dashboard' || path === '/rekap')
     return { path, query: { reference_date, rw } }
   if (path === '/data-anak') return { path, query: { rw } }
   return path
+}
+function onMenuBackdropClick(event: MouseEvent) {
+  if (event.target === menu.value) menu.value?.close()
 }
 
 function keepFocusAboveDock(event: FocusEvent) {
@@ -94,7 +167,7 @@ watch(
   () => route.path,
   () => {
     actionError.value = ''
-    void nextTick(() => main.value?.focus())
+    void nextTick(() => main.value?.focus({ preventScroll: true }))
   },
 )
 async function start() {
@@ -159,11 +232,14 @@ void start()
       <a href="#workspace" class="skip">Lewati ke konten</a>
       <aside class="rail">
         <div class="rail-heading">
-          <span v-if="!collapsed" class="wordmark">PAAREDI</span>
+          <span class="wordmark" :aria-hidden="collapsed">PAAREDI</span>
           <button
             class="icon-button rail-toggle"
             :aria-label="collapsed ? 'Perluas navigasi' : 'Ringkas navigasi'"
-            @click="collapsed = !collapsed"
+            :aria-expanded="!collapsed"
+            aria-controls="primary-nav"
+            :title="collapsed ? 'Perluas navigasi' : 'Ringkas navigasi'"
+            @click="toggleRail"
           >
             <component
               :is="collapsed ? PanelLeftOpen : PanelLeftClose"
@@ -171,28 +247,54 @@ void start()
             />
           </button>
         </div>
-        <nav aria-label="Navigasi utama">
+        <nav id="primary-nav" aria-label="Navigasi utama">
           <RouterLink
             v-for="item in links"
             :key="item.path"
             :to="navigationTarget(item.path)"
+            :class="{ 'router-link-active': isNavItemActive(item.path) }"
             :aria-label="item.label"
-            :title="item.label"
+            @pointerenter="showRailTooltip(item.path)"
+            @pointerleave="hideRailTooltip"
+            @focus="showRailTooltip(item.path, true)"
+            @blur="hideRailTooltip"
           >
-            <component :is="item.icon" :size="20" aria-hidden="true" /><span>{{
-              item.label
-            }}</span>
+            <component :is="item.icon" :size="20" aria-hidden="true" /><span
+              class="rail-label"
+              :aria-hidden="collapsed"
+              >{{ item.label }}</span
+            >
+            <span
+              v-if="collapsed && activeTooltip === item.path"
+              class="rail-tooltip"
+              data-open="true"
+              role="tooltip"
+              >{{ item.label }}</span
+            >
           </RouterLink>
         </nav>
         <button
           class="logout"
           aria-label="Keluar"
           :disabled="signingOut"
+          @pointerenter="showRailTooltip('logout')"
+          @pointerleave="hideRailTooltip"
+          @focus="showRailTooltip('logout', true)"
+          @blur="hideRailTooltip"
           @click="logout"
         >
-          <LogOut :size="20" /><span>{{
-            signingOut ? 'Keluar…' : 'Keluar'
-          }}</span>
+          <LogOut :size="20" aria-hidden="true" /><span
+            class="rail-label"
+            :aria-hidden="collapsed"
+            >{{ signingOut ? 'Keluar…' : 'Keluar' }}</span
+          >
+          <span
+            v-if="collapsed && activeTooltip === 'logout'"
+            class="rail-tooltip"
+            data-open="true"
+            role="tooltip"
+            >Keluar</span
+          >
         </button>
       </aside>
       <nav ref="dock" class="mobile-dock" aria-label="Navigasi seluler">
@@ -200,6 +302,7 @@ void start()
           v-for="item in links.slice(0, 3)"
           :key="item.path"
           :to="navigationTarget(item.path)"
+          :class="{ 'router-link-active': isNavItemActive(item.path) }"
           :aria-label="item.label"
         >
           <component :is="item.icon" :size="20" aria-hidden="true" /><span>{{
@@ -210,7 +313,12 @@ void start()
           <Menu :size="20" aria-hidden="true" />Menu
         </button>
       </nav>
-      <dialog ref="menu" class="mobile-menu" aria-labelledby="navigation-title">
+      <dialog
+        ref="menu"
+        class="mobile-menu"
+        aria-labelledby="navigation-title"
+        @click="onMenuBackdropClick"
+      >
         <div class="dialog-heading">
           <h2 id="navigation-title">Menu PAAREDI</h2>
           <form method="dialog"><button>Tutup</button></form>

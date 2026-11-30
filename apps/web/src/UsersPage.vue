@@ -11,6 +11,7 @@ const roles = computed(() => [
 const records = ref<Page<Actor>>()
 const dialog = ref<HTMLDialogElement>()
 const editor = ref<Actor>()
+let lastTrigger: HTMLElement | null = null
 const creating = ref(false)
 const confirmation = ref(false)
 const pending = ref(false)
@@ -48,6 +49,8 @@ function searchAccounts() {
 }
 onMounted(() => void load())
 function open(row?: Actor) {
+  lastTrigger =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null
   editor.value = row
   creating.value = !row
   confirmation.value = false
@@ -59,6 +62,21 @@ function open(row?: Actor) {
     temporary_password: '',
   })
   dialog.value?.showModal()
+}
+function onDialogClose() {
+  form.temporary_password = ''
+  confirmation.value = false
+  formError.value = ''
+  if (
+    lastTrigger?.isConnected &&
+    (document.activeElement === document.body || !document.activeElement)
+  ) {
+    lastTrigger.focus()
+  }
+  lastTrigger = null
+}
+function onDialogBackdropClick(event: MouseEvent) {
+  if (!pending.value && event.target === dialog.value) dialog.value?.close()
 }
 async function submit(operation: 'create' | 'role' | 'reset' | 'delete') {
   if (pending.value) return
@@ -187,7 +205,8 @@ async function submit(operation: 'create' | 'role' | 'reset' | 'delete') {
       ref="dialog"
       aria-labelledby="account-editor"
       @cancel="pending && $event.preventDefault()"
-      @close="form.temporary_password = ''"
+      @click="onDialogBackdropClick"
+      @close="onDialogClose"
     >
       <h2 id="account-editor">
         {{

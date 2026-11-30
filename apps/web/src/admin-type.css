@@ -1,0 +1,264 @@
+/* Shared administrative typography layer scoped strictly to .shell.
+ * Preserves public editorial routes (.public-page / .landing-home) and existing layout contracts.
+ */
+
+.shell {
+  --admin-font-ui: Inter, 'Helvetica Neue', Arial, sans-serif;
+  --type-display: clamp(1.55rem, 1.35rem + 0.9vw, 1.95rem);
+  --type-title: 1.0625rem;
+  --type-body: 0.9375rem;
+  --type-control: 0.875rem;
+  --type-meta: 0.8125rem;
+  --type-micro: 0.75rem;
+  --leading-tight: 1.15;
+  --leading-ui: 1.35;
+  --leading-body: 1.5;
+
+  font-family: var(--admin-font-ui);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  font-synthesis: none;
+}
+
+/* Font inheritance across native controls and modal surfaces */
+.shell :is(button, .button, input, select, textarea, dialog) {
+  font-family: inherit;
+}
+
+.shell :is(button, .button, input, select, textarea) {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+}
+
+.shell :is(button, .button) {
+  font-weight: 650;
+}
+
+.shell :is(input[type='number'], input[type='date']) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared headings and hierarchy */
+.shell h1,
+.shell .page-heading h1 {
+  font-size: var(--type-display);
+  line-height: var(--leading-tight);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.shell h2,
+.shell dialog h2 {
+  font-size: var(--type-title);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+}
+
+.shell .page-heading p:not(.eyebrow) {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.shell .eyebrow {
+  font-size: var(--type-micro);
+  line-height: var(--leading-ui);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.shell .wordmark {
+  font-size: var(--type-control);
+  line-height: 1.2;
+  letter-spacing: 0.11em;
+  font-weight: 800;
+}
+
+/* Navigation rail and metadata */
+.shell .rail :is(a, .logout) {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+  font-weight: 650;
+}
+
+.shell .report-tabs a,
+.shell .back-link {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+  font-weight: 600;
+}
+
+.shell .report-tabs .router-link-active {
+  font-weight: 700;
+}
+
+/* Forms, labels, and record details */
+.shell label {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+  font-weight: 650;
+}
+
+.shell label small,
+.shell .details dt {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+}
+
+.shell .details dd {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .density {
+  font-weight: 550;
+}
+
+/* Tables, pagination, and operational metadata */
+.shell table {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell thead th {
+  font-size: var(--type-meta);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.shell tbody th {
+  font-weight: 650;
+}
+
+.shell .table-heading,
+.shell .pagination {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .age,
+.shell .load-status p,
+.shell .issues {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+}
+
+.shell .age,
+.shell .metric-panel dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .chart small {
+  font-size: var(--type-micro);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scoped Dashboard overrides (specificity beats scoped dashboard.css regardless of chunk order) */
+.shell .overview-dashboard {
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .overview-dashboard .overview-account,
+.shell .overview-dashboard .overview-scope-label,
+.shell .overview-dashboard .overview-shortcut {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+  font-weight: 650;
+}
+
+.shell .overview-dashboard .overview-heading h1 {
+  font-size: var(--type-display);
+  line-height: var(--leading-tight);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.shell .overview-dashboard .overview-heading p {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.shell .overview-dashboard .overview-panel-heading h2 {
+  font-size: var(--type-title);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+}
+
+.shell .overview-dashboard .overview-panel-heading p,
+.shell .overview-dashboard .overview-caption,
+.shell .overview-dashboard .overview-empty p,
+.shell .overview-dashboard .overview-filters label,
+.shell .overview-dashboard .overview-metric dt,
+.shell .overview-dashboard .overview-document-values {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+}
+
+.shell .overview-dashboard .overview-document h3 {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+  font-weight: 650;
+}
+
+.shell .overview-dashboard :is(.overview-panel-actions, .overview-panel-footer) .button {
+  font-size: var(--type-meta);
+  line-height: var(--leading-ui);
+}
+
+.shell .overview-dashboard .overview-metric dd {
+  font-size: clamp(1.45rem, 1.3rem + 0.6vw, 1.75rem);
+  line-height: var(--leading-tight);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.shell .overview-dashboard .overview-age-table :is(th, td) {
+  font-size: var(--type-control);
+  line-height: var(--leading-ui);
+}
+
+.shell .overview-dashboard .overview-age-table thead th {
+  font-size: var(--type-meta);
+  line-height: 1.25;
+}
+
+/* Compact mobile typography */
+@container work (width < 520px) {
+  .shell .overview-dashboard .overview-heading h1 {
+    font-size: clamp(1.4rem, 1.25rem + 1vw, 1.65rem);
+  }
+
+  .shell .overview-dashboard .overview-metric dd {
+    font-size: 1.4rem;
+  }
+
+  .shell .overview-dashboard .overview-age-table :is(th, td) {
+    font-size: var(--type-meta);
+  }
+}
+
+@media (max-width: 800px) {
+  .shell table {
+    font-size: var(--type-meta);
+  }
+
+  .shell .mobile-dock > a,
+  .shell .mobile-dock > button {
+    font-size: var(--type-micro);
+    line-height: 1.15;
+    font-weight: 600;
+  }
+
+  .shell .mobile-menu nav > a {
+    font-size: var(--type-body);
+    line-height: var(--leading-ui);
+    font-weight: 600;
+  }
+}

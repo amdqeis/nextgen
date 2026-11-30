@@ -3,7 +3,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { auth } from './api'
 import { canAccessRoute, signedInHome } from './auth-routes'
+import { buildChildPanelQuery } from './child-editor'
 import './style.css'
+import './admin-type.css'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -52,33 +54,77 @@ const router = createRouter({
     },
     {
       path: '/data-anak/baru',
-      component: () => import('./ChildForm.vue'),
+      component: () => import('./ChildrenPage.vue'),
       meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/data-anak',
+        query: buildChildPanelQuery(to.query, { mode: 'add' }),
+        replace: true,
+      }),
     },
     {
       path: '/data-anak/:id(\\d+)',
-      component: () => import('./ChildForm.vue'),
+      component: () => import('./ChildrenPage.vue'),
       meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/data-anak',
+        query: buildChildPanelQuery(to.query, {
+          mode: 'detail',
+          id: Number(to.params.id),
+        }),
+        replace: true,
+      }),
     },
     {
       path: '/data-anak/:id(\\d+)/edit',
-      component: () => import('./ChildForm.vue'),
+      component: () => import('./ChildrenPage.vue'),
+      meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/data-anak',
+        query: buildChildPanelQuery(to.query, {
+          mode: 'edit',
+          id: Number(to.params.id),
+        }),
+        replace: true,
+      }),
+    },
+    {
+      path: '/rekap',
+      component: () => import('./ReportsPage.vue'),
       meta: { records: true },
     },
     {
       path: '/kelompok-usia',
       component: () => import('./ReportsPage.vue'),
       meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/rekap',
+        query: to.query,
+        hash: '#kelompok-usia',
+        replace: true,
+      }),
     },
     {
       path: '/data-kb',
       component: () => import('./ReportsPage.vue'),
       meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/rekap',
+        query: to.query,
+        hash: '#data-kb',
+        replace: true,
+      }),
     },
     {
       path: '/grafik',
       component: () => import('./ReportsPage.vue'),
       meta: { records: true },
+      beforeEnter: (to) => ({
+        path: '/rekap',
+        query: to.query,
+        hash: '#grafik',
+        replace: true,
+      }),
     },
     {
       path: '/user-management',
@@ -91,7 +137,14 @@ const router = createRouter({
       component: () => import('./NotFound.vue'),
     },
   ],
-  scrollBehavior: (to, from) => to.path === from.path ? false : { top: 0 },
+  scrollBehavior(to, from, savedPosition) {
+    if (to.path === from.path && to.hash === from.hash) return false
+    if (savedPosition) return savedPosition
+    if (to.path === '/rekap' && to.hash && document.getElementById(to.hash.slice(1))) {
+      return { el: to.hash, top: 16 }
+    }
+    return { top: 0 }
+  },
 })
 
 router.beforeEach((to) => {

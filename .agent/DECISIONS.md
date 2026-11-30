@@ -91,3 +91,9 @@ Parallax memakai CSS `view()` dengan `overflow: clip` pada bingkai ilustrasi. Ch
 ## 2026-11-28 — Garis bawah Masuk saat hover terputus
 
 Gunakan `clip-path` untuk menganimasikan bagian garis yang terlihat. Uji saat kursor keluar di tengah animasi menunjukkan bahwa mengganti `transform-origin` memindahkan garis sekitar 22 px. Dengan batas potong, animasi keluar dimulai tepat dari posisi terakhir. Sentuhan menampilkan garis sejak jari menekan dan membatalkannya jika gestur berubah menjadi guliran.
+
+## 2026-11-28 — Panel Data Anak dan Rekap terpadu
+
+Simpan keadaan panel anak di query URL agar pengguna bisa membuka tautan langsung dan memakai riwayat browser sambil mempertahankan daftar yang sedang disaring. Selama simpan atau hapus, pergantian panel ditahan agar respons tidak diterapkan pada catatan yang berbeda. Rute lama dialihkan setelah guard sesi agar sasaran dari bookmark tetap terbaca saat aplikasi memulihkan sesi.
+
+Gunakan tanggal acuan dan RW yang sama untuk semua bagian Rekap. Setiap bagian dapat mencoba ulang permintaannya sendiri. Grafik per RW mengikuti wewenang dan cakupan API. Distribusi usia memakai satu sumbu dengan gulir mendatar saat ruang terbatas agar tinggi batang selalu dapat dibandingkan pada skala yang sama.
