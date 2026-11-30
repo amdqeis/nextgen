@@ -20,6 +20,7 @@ async function load() {
 }
 onMounted(load)
 async function download() {
+  if (pending.value) return
   pending.value = true
   error.value = ''
   notice.value = ''
@@ -94,7 +95,9 @@ async function restored() {
         </p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
         <p v-if="notice" role="status" class="notice">{{ notice }}</p>
-        <button :disabled="pending" @click="download">Unduh backup</button>
+        <button class="primary" :disabled="pending" @click="download">
+          {{ pending ? 'Menyiapkan…' : 'Unduh backup' }}
+        </button>
         <LoadingStatus v-if="pending" label="Membuat backup" :inline="true" />
       </section>
       <section class="panel metric-panel stack">

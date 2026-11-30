@@ -56,7 +56,7 @@ async function submit() {
         <dd>{{ auth.actor?.role }}</dd>
       </div>
     </dl>
-    <RouterLink class="button" to="/change-password">Ganti password</RouterLink>
+    <RouterLink class="button primary" to="/change-password">Ganti password</RouterLink>
   </section>
   <section v-else>
     <header class="page-heading">

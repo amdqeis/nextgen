@@ -20,7 +20,7 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <div class="load-status" :class="{ inline }">
+  <div class="load-status" :class="{ inline, visible }">
     <p role="status" :class="visible ? '' : 'sr-only'">
       {{ slow ? 'Permintaan masih diproses. Mohon tunggu.' : label }}
     </p>

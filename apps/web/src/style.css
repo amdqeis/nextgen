@@ -226,17 +226,7 @@ label small {
   background: transparent;
   justify-content: flex-start;
 }
-.collapsed .rail :is(a, .logout) span {
-  display: none;
-}
-.collapsed .rail-heading {
-  padding-left: 0;
-  justify-content: center;
-}
-.collapsed .rail :is(a, .logout) {
-  justify-content: center;
-  padding: 0;
-}
+/* Collapsed rail alignment and label transitions live in admin-ui.css */
 .workspace {
   width: 100%;
   min-width: 0;
@@ -635,14 +625,13 @@ input[type='file'] {
   }
   .mobile-dock {
     position: fixed;
-    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    inset: auto 0 0;
     display: flex;
     gap: 4px;
     z-index: 1;
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    border-top: 1px solid var(--border);
     background: var(--surface);
-    padding: 5px;
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
     box-shadow: 0 6px 24px #303b2d14;
   }
   .mobile-dock > a,
@@ -695,4 +684,27 @@ input[type='file'] {
 }
 .link-row {
   flex-wrap: wrap;
+}
+
+/* Scroll-reveal entrance for below-the-fold sections (once-reveal via useScrollReveal) */
+[data-scroll-reveal='true'] {
+  opacity: 0.001;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity 260ms var(--ease-out) var(--reveal-delay, 0ms),
+    transform 260ms var(--ease-out) var(--reveal-delay, 0ms);
+}
+
+[data-scroll-reveal='true'][data-revealed='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-reveal='true'],
+  [data-scroll-reveal='mobile'] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

@@ -44,10 +44,21 @@
   cursor: default;
 }
 
+@keyframes overview-bar-enter {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--bar-scale));
+  }
+}
+
 .overview-dashboard .overview-bar {
+  transform-origin: left center;
+  transform: scaleX(var(--bar-scale));
+  animation: overview-bar-enter 340ms var(--ease-out);
   transition:
-    width 320ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    height 320ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 320ms var(--ease-out),
     background-color var(--press, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
@@ -96,6 +107,7 @@
   }
 
   .overview-dashboard .overview-bar {
+    animation: none;
     transition: none;
   }
 

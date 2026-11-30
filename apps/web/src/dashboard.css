@@ -1,59 +1,4 @@
-:global(body:has(.dashboard-shell)) {
-  background: #e0dcdb;
-}
-
-:global(.shell.dashboard-shell) {
-  --surface: #f0ecea;
-  --text: #272423;
-  --muted: #5e5653;
-  --border: #8c807b;
-  --line: #d8d0cc;
-  --primary: #211f1e;
-  --selected: #faf7f5;
-  --focus: #5a4841;
-  color: var(--text);
-}
-
-:global(.dashboard-shell .rail) {
-  background: #eae5e3;
-  border-color: transparent;
-}
-
-:global(.dashboard-shell .primary:hover) {
-  background: #403735;
-}
-
-:global(.dashboard-shell .rail a:hover),
-:global(.dashboard-shell .rail .logout:hover) {
-  background: #f5efec;
-}
-
 @media (min-width: 801px) {
-  :global(.shell.dashboard-shell.collapsed) {
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  :global(.dashboard-shell.collapsed .rail) {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  :global(.dashboard-shell.collapsed .rail nav) {
-    padding: 5px;
-    border-radius: 14px;
-    background: #eae5e3;
-  }
-
-  :global(.dashboard-shell.collapsed .rail .logout) {
-    background: #eae5e3;
-  }
-
-  :global(.dashboard-shell.collapsed .rail .logout:hover) {
-    background: #f5efec;
-  }
-
   :global(.dashboard-shell .workspace) {
     padding: 10px clamp(14px, 2vw, 28px) 32px 0;
   }
@@ -66,7 +11,7 @@
   gap: 12px;
   margin-bottom: 20px;
   padding: 0 0 10px;
-  border-bottom: 1px solid #ccc5c2;
+  border-bottom: 1px solid var(--line);
 }
 
 .overview-account {
@@ -90,7 +35,7 @@
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: #f5f0ed;
+  background: var(--selected);
 }
 
 .overview-account-name {
@@ -100,9 +45,10 @@
 }
 
 .overview-dashboard {
-  --overview-fill: #393332;
-  --overview-track: #d9d2ce;
-  --overview-input-border: #8c807b;
+  --overview-fill: var(--primary);
+  --overview-track: var(--line);
+  --overview-input-border: var(--border);
+  --overview-tint: #e9eee5;
   font-variant-numeric: tabular-nums;
 }
 
@@ -127,8 +73,17 @@
   font-size: 0.9rem;
 }
 
+.overview-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
 .overview-heading .button {
   flex: none;
+  gap: 6px;
 }
 
 .overview-layout {
@@ -154,6 +109,23 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
+}
+
+.overview-ages {
+  background: var(--surface);
+  border-radius: 0;
+  border-inline: 0;
+}
+
+.overview-scope {
+  background: var(--overview-tint);
+}
+
+.overview-shortcuts {
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
 }
 
 .overview-panel-heading {
@@ -197,7 +169,7 @@
   flex: none;
   place-items: center;
   border-radius: 10px;
-  background: #e1d9d5;
+  background: var(--selected);
   color: var(--primary);
 }
 
@@ -212,7 +184,7 @@
   margin: 0 16px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #e8e1dd;
+  background: var(--overview-tint);
   color: var(--primary);
   font-weight: 650;
   font-size: 0.86rem;
@@ -242,7 +214,7 @@
 .overview-filters :disabled {
   opacity: 1;
   color: var(--muted);
-  background: #e5dedb;
+  background: var(--selected);
   border-color: var(--line);
 }
 
@@ -290,7 +262,7 @@
 }
 
 .overview-age-table thead th {
-  background: #e8e1dd;
+  background: var(--overview-tint);
   color: var(--muted);
 }
 
@@ -388,7 +360,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   text-decoration: none;
-  background: #e8e1dd;
+  background: var(--overview-tint);
   color: var(--primary);
   font-size: 0.82rem;
   font-weight: 650;
@@ -426,8 +398,50 @@
   gap: 8px;
 }
 
-.overview-ages .overview-feedback {
+.overview-ages .overview-feedback,
+.overview-panel-feedback {
   padding: 0 16px 12px;
+}
+
+.overview-indicators-block {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-status-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.overview-panel-status {
+  min-height: 36px;
+  padding: 0 16px 8px;
+}
+
+.overview-status-slot .error {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  font-size: 0.82rem;
+}
+
+.overview-retry-inline {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+}
+
+.overview-stale-note {
+  color: var(--muted);
+}
+
+.overview-panel-footer .button[aria-disabled='true'] {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -437,7 +451,7 @@
   }
 
   .overview-dashboard :is(button, .button):not(.primary):hover:not(:disabled) {
-    background: #faf7f5;
+    background: var(--selected);
   }
 }
 

@@ -235,7 +235,8 @@ test('an operator signs in, stays within their RW, and edits a child record', as
       ).status(),
     ).toBe(403)
     await page.getByRole('button', { name: 'Keluar', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('link', { name: 'Masuk ke portal' })).toBeVisible()
   } finally {
     for (const id of childIds) {
       const row = await admin.request.get('/api/v1/children/' + id)
