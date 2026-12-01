@@ -94,7 +94,7 @@ async function submit() {
       await api('/auth/login', write('POST', {
         username: username.value,
         password: password.value,
-        remember_me: rememberMe.value,
+        remember_me: rememberMe.value || undefined,
       }))
       checkingCredentials = false
       auth.csrf = ''

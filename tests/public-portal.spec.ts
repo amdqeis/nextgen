@@ -231,7 +231,7 @@ test.describe('PAAREDI public portal', () => {
       }
       const request = page.waitForRequest((request) => request.url().endsWith('/auth/login'))
       await signIn.click()
-      expect((await request).postDataJSON()).toMatchObject({ remember_me: selected })
+      expect((await request).postDataJSON().remember_me).toBe(selected || undefined)
       await expect(page.getByRole('alert')).toHaveText('Username atau password salah.')
     }
   })
