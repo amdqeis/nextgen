@@ -1,35 +1,46 @@
-version: "3.8"
-
 services:
-  web:
-    build: .
-    container_name: nextgen-app
-    restart: unless-stopped
+  backend:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.api
+    container_name: nextgen_backend
     env_file:
       - .env
     environment:
       BIND_ADDR: "0.0.0.0:8080"
-      REDIS_URL: "redis://redis:6379/"
-      PUBLIC_APP_URL: "${PUBLIC_APP_URL:-http://127.0.0.1:8081}"
       BEHIND_WEB_PROXY: "1"
-      SNAPSHOT_DIR: "/var/lib/paaredi/snapshots"
+      SNAPSHOT_DIR: /var/lib/paaredi/snapshots
     volumes:
-      - snapshots:/var/lib/paaredi/snapshots
-    depends_on:
-      - redis
-    networks:
-      - caddy_net
-      - default
-
-  redis:
-    image: redis:8-alpine
+      - backend_snapshots:/var/lib/paaredi/snapshots
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "paaredi-api", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
     networks:
-      - default
+      - caddy_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.web
+    container_name: nextgen_frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "3000"
+    restart: unless-stopped
+    networks:
+      - caddy_net
+
+volumes:
+  backend_snapshots:
 
 networks:
   caddy_net:
     external: true
-
-volumes:
-  snapshots:
