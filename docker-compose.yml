@@ -10,6 +10,10 @@ services:
       BEHIND_WEB_PROXY: "1"
       SNAPSHOT_DIR: /var/lib/paaredi/snapshots
       PUBLIC_APP_URL: "${PUBLIC_APP_URL:-http://127.0.0.1:3000}"
+      REDIS_URL: redis://redis:6379/
+    depends_on:
+      redis:
+        condition: service_healthy
     volumes:
       - backend_snapshots:/var/lib/paaredi/snapshots
     expose:
@@ -23,6 +27,7 @@ services:
     restart: unless-stopped
     networks:
       - caddy_net
+      - data
 
   frontend:
     build:
@@ -37,9 +42,26 @@ services:
     networks:
       - caddy_net
 
+  redis:
+    image: redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    networks:
+      - data
+
 volumes:
   backend_snapshots:
+  redis_data:
 
 networks:
   caddy_net:
     external: true
+  data:
+    internal: true
