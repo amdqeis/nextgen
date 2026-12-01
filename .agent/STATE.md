@@ -60,5 +60,5 @@
 
 - Opsi Ingat saya membuat sesi terautentikasi permanen di Redis. Logout, perubahan password dan pencabutan akses membatalkan sesi. Cookie diperbarui saat aplikasi dibuka kembali.
 - Rekaman Ingat saya dari versi 30 hari kehilangan TTL saat pertama kali diakses kembali dengan cookie yang masih valid. Sesi reguler mengikuti batas menganggur 30 menit dan batas total 12 jam.
-- Tes Rust (13/13) dan Playwright portal (13/13), build web, lint, pemeriksaan kontrak API, dan token desain lulus.
+- Tes Rust mencakup prioritas cookie login ketika pembaruan dari tab lain tiba terlambat. Cookie cadangan dapat memulihkan sesi yang diingat setelah cookie login utama habis.
 - Redis persisten di Compose Server1Abdimas mempertahankan sesi ketika image backend dan frontend diperbarui.

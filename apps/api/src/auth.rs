@@ -4,7 +4,7 @@ use axum::{
     Json,
     extract::{ConnectInfo, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
+    response::{AppendHeaders, IntoResponse, Response},
 };
 use chrono::Utc;
 use redis::AsyncCommands;
@@ -19,6 +19,7 @@ use crate::{App, Error, Result, data};
 const IDLE: i64 = 1800;
 const MAX_AGE: i64 = 43200;
 const COOKIE: &str = "paaredi_session";
+const REMEMBER_COOKIE: &str = "paaredi_remembered";
 
 #[derive(Clone, Serialize, sqlx::FromRow)]
 pub struct Actor {
@@ -75,16 +76,17 @@ pub fn token() -> String {
 }
 
 fn cookie_token(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::COOKIE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .filter_map(|cookie| cookie.trim().split_once('='))
-        .find(|(name, value)| {
-            *name == COOKIE && value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit())
-        })
-        .map(|(_, value)| value)
+    let cookies = headers.get(header::COOKIE)?.to_str().ok()?;
+    // A delayed renewal from another tab must not supersede a newer login.
+    [COOKIE, REMEMBER_COOKIE].into_iter().find_map(|wanted| {
+        cookies
+            .split(';')
+            .filter_map(|cookie| cookie.trim().split_once('='))
+            .find(|(name, value)| {
+                *name == wanted && value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit())
+            })
+            .map(|(_, value)| value)
+    })
 }
 
 enum CookieLifetime {
@@ -93,8 +95,8 @@ enum CookieLifetime {
     Permanent,
 }
 
-fn cookie(secure: bool, id: &str, lifetime: CookieLifetime) -> HeaderValue {
-    let mut value = format!("{COOKIE}={id}; Path=/; HttpOnly; SameSite=Lax");
+fn cookie(name: &str, secure: bool, id: &str, lifetime: CookieLifetime) -> HeaderValue {
+    let mut value = format!("{name}={id}; Path=/; HttpOnly; SameSite=Lax");
     match lifetime {
         CookieLifetime::Browser => {}
         CookieLifetime::MaxAge(seconds) => value.push_str(&format!("; Max-Age={seconds}")),
@@ -146,7 +148,7 @@ async fn new_session(
     } else {
         CookieLifetime::MaxAge(MAX_AGE)
     };
-    Ok((session, cookie(app.secure, &id, lifetime)))
+    Ok((session, cookie(COOKIE, app.secure, &id, lifetime)))
 }
 
 async fn read_session(app: &App, headers: &HeaderMap) -> Result<Option<Session>> {
@@ -322,7 +324,7 @@ pub async fn session(State(app): State<App>, headers: HeaderMap) -> Result<Respo
                 // Browsers cap cookie lifetimes, so renew upon authenticated app startup.
                 response.headers_mut().insert(
                     header::SET_COOKIE,
-                    cookie(app.secure, id, CookieLifetime::Permanent),
+                    cookie(REMEMBER_COOKIE, app.secure, id, CookieLifetime::Permanent),
                 );
             }
             return Ok(response);
@@ -426,21 +428,33 @@ pub async fn login(
         .ok_or_else(Error::unauth)?;
     app.redis.clone().del::<_, ()>(key).await?;
     drop_session(&app, &headers).await?;
-    let (_, cookie) = new_session(&app, Some(&actor), input.remember_me).await?;
-    Ok(([(header::SET_COOKIE, cookie)], data(actor.view())).into_response())
+    let (_, session_cookie) = new_session(&app, Some(&actor), input.remember_me).await?;
+    Ok((
+        AppendHeaders([
+            (header::SET_COOKIE, session_cookie),
+            (
+                header::SET_COOKIE,
+                cookie(REMEMBER_COOKIE, app.secure, "", CookieLifetime::MaxAge(0)),
+            ),
+        ]),
+        data(actor.view()),
+    )
+        .into_response())
 }
 
 pub async fn logout(State(app): State<App>, headers: HeaderMap) -> Result<Response> {
     checked_session(&app, &headers, true).await?;
     drop_session(&app, &headers).await?;
-    Ok((
-        StatusCode::NO_CONTENT,
-        [(
+    Ok((StatusCode::NO_CONTENT, clear_cookies(app.secure)).into_response())
+}
+
+fn clear_cookies(secure: bool) -> AppendHeaders<[(header::HeaderName, HeaderValue); 2]> {
+    AppendHeaders([COOKIE, REMEMBER_COOKIE].map(|name| {
+        (
             header::SET_COOKIE,
-            cookie(app.secure, "", CookieLifetime::MaxAge(0)),
-        )],
-    )
-        .into_response())
+            cookie(name, secure, "", CookieLifetime::MaxAge(0)),
+        )
+    }))
 }
 
 #[derive(Deserialize)]
@@ -484,14 +498,7 @@ pub async fn change_password(
     .await?;
     tx.commit().await?;
     let _ = drop_session(&app, &headers).await;
-    Ok((
-        StatusCode::NO_CONTENT,
-        [(
-            header::SET_COOKIE,
-            cookie(app.secure, "", CookieLifetime::MaxAge(0)),
-        )],
-    )
-        .into_response())
+    Ok((StatusCode::NO_CONTENT, clear_cookies(app.secure)).into_response())
 }
 
 pub fn identity(username: &str, email: &str) -> Result<(String, String)> {
@@ -587,9 +594,9 @@ mod tests {
 
     #[test]
     fn cookie_persistence_is_explicit_and_logout_expires_the_same_cookie() {
-        let browser = cookie(true, "test", CookieLifetime::Browser);
-        let persistent = cookie(true, "test", CookieLifetime::Permanent);
-        let logout = cookie(true, "", CookieLifetime::MaxAge(0));
+        let browser = cookie(COOKIE, true, "test", CookieLifetime::Browser);
+        let persistent = cookie(COOKIE, true, "test", CookieLifetime::Permanent);
+        let logout = cookie(COOKIE, true, "", CookieLifetime::MaxAge(0));
         assert_eq!(
             browser.to_str().unwrap(),
             "paaredi_session=test; Path=/; HttpOnly; SameSite=Lax; Secure"
@@ -602,6 +609,25 @@ mod tests {
             logout.to_str().unwrap(),
             "paaredi_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure"
         );
+    }
+
+    #[test]
+    fn renewal_cookie_bridges_expiry_without_overwriting_a_rotated_login() {
+        let old = "a".repeat(64);
+        let new = "b".repeat(64);
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            format!("{REMEMBER_COOKIE}={old}").parse().unwrap(),
+        );
+        assert_eq!(cookie_token(&headers), Some(old.as_str()));
+        for both in [
+            format!("{REMEMBER_COOKIE}={old}; {COOKIE}={new}"),
+            format!("{COOKIE}={new}; {REMEMBER_COOKIE}={old}"),
+        ] {
+            headers.insert(header::COOKIE, both.parse().unwrap());
+            assert_eq!(cookie_token(&headers), Some(new.as_str()));
+        }
     }
 
     fn headers_with_origin(origin: Option<&str>) -> HeaderMap {
