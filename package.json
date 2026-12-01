@@ -1,0 +1,26 @@
+{
+  "name": "paaredi-nextgen",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vue": "^10.12.1",
+    "openapi-typescript": "^7.13.0",
+    "typescript-eslint": "^8.73.0"
+  },
+  "scripts": {
+    "test:e2e": "playwright test",
+    "generate:contract": "openapi-typescript apps/api/openapi.json -o apps/web/src/api-schema.ts",
+    "check:contract": "openapi-typescript apps/api/openapi.json -o apps/web/src/api-schema.ts --check",
+    "lint": "eslint apps/web",
+    "generate:tokens": "node tools/generate-design-tokens.mjs",
+    "check:tokens": "node tools/generate-design-tokens.mjs --check"
+  }
+}

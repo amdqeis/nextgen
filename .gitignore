@@ -4,3 +4,10 @@ flask_session/
 __pycache__/
 crecedential.txt
 .env
+/target/
+node_modules/
+/apps/web/dist/
+/apps/web/.vite/
+/DesignSystem/
+/playwright-report/
+/test-results/

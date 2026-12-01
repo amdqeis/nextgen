@@ -39,7 +39,7 @@ Jika dokumen saling berbeda: RBAC mengikuti dokumen 03, format Excel mengikuti d
 | Area | Keputusan |
 | --- | --- |
 | Produk | Branding PAAREDI dipertahankan; Nextgen adalah nama project |
-| Landing | Portal masuk ringkas dengan form login langsung |
+| Landing | Beranda publik di / dan form masuk petugas di /login |
 | Registrasi | Tidak ada registrasi publik |
 | Akun awal pengguna | Dibuat admin dengan password sementara; wajib diganti saat login pertama |
 | Data awal | Database baru kosong; tidak ada migrasi otomatis data/akun lama |

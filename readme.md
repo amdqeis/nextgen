@@ -1,5 +1,7 @@
 # Brief Redesign Project: PAAREDI / Data Paaredi
 
+Untuk menjalankan implementasi Rust dan Vue, lihat [panduan pengembangan dan rilis](docs/rebuild-development.md) dan [rencana rebuild](docs/rebuild-plan.md).
+
 Dokumen ini merangkum desain, rancangan sistem, fitur, alur data, struktur kode, dan catatan redesign untuk aplikasi PAAREDI / Data Paaredi. Tujuannya agar dokumen ini bisa langsung dikirim ke GPT atau tim lain sebagai konteks awal untuk melakukan redesign project secara menyeluruh.
 
 ## 1. Ringkasan Sistem

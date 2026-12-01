@@ -1,0 +1,27 @@
+FROM scratch AS cargo_sources
+
+FROM rust:1.95.0-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1 AS build
+WORKDIR /app
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY apps/api/ apps/api/
+RUN --mount=type=bind,from=cargo_sources,target=/cargo-sources \
+    --mount=type=secret,id=paaredi_build_ca \
+    if [ -d /cargo-sources/vendor ]; then \
+      cargo +1.95.0 --config 'source.crates-io.replace-with="vendored-sources"' \
+        --config 'source.vendored-sources.directory="/cargo-sources/vendor"' \
+        build --offline --workspace --locked --release; \
+    else \
+      if [ -f /run/secrets/paaredi_build_ca ]; then export CARGO_HTTP_SSL_CAINFO=/run/secrets/paaredi_build_ca; fi; \
+      cargo +1.95.0 build --workspace --locked --release; \
+    fi
+
+FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
+WORKDIR /app
+RUN install -d -o 10001 -g 10001 -m 700 /var/lib/paaredi/snapshots
+COPY --from=build /app/target/release/paaredi-api /usr/local/bin/paaredi-api
+USER 10001:10001
+ENV BIND_ADDR=0.0.0.0:8080 SNAPSHOT_DIR=/var/lib/paaredi/snapshots
+EXPOSE 8080
+ENTRYPOINT ["paaredi-api"]

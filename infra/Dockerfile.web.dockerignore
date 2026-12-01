@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!apps/web/package.json
+!apps/web/index.html
+!apps/web/vite.config.ts
+!apps/web/tsconfig.json
+!apps/web/src/*.ts
+!apps/web/src/*.vue
+!apps/web/src/*.css
+!apps/web/src/assets/*
+!infra/Caddyfile.web

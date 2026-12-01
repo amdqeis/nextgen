@@ -1,0 +1,17 @@
+/* Generated from apps/web/tokens/silver-mist.tokens.json. */
+:root {
+  --canvas: #eef0ec;
+  --surface: #fafbf8;
+  --text: #242820;
+  --muted: #555d52;
+  --border: #c5cbbf;
+  --line: #dde1d8;
+  --primary: #303b2d;
+  --on-primary: #ffffff;
+  --selected: #eeeec9;
+  --critical: #8a2d35;
+  --focus: #426146;
+  --radius: 12px;
+  --press: 140ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

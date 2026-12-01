@@ -1,0 +1,503 @@
+/* PAAREDI authenticated shell & admin UI motion/surface layer.
+ * Scope: .shell
+ * Preserves public screens and dashboard.css overrides.
+ */
+
+.shell {
+  --motion-fast: 140ms;
+  --motion-standard: 220ms;
+  --motion-slow: 320ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Smooth sidebar width interpolation & non-thrashing label transitions on desktop */
+@media (min-width: 801px) {
+  .shell {
+    transition: grid-template-columns var(--motion-standard) var(--motion-ease-out);
+  }
+}
+
+.shell .rail {
+  overflow: visible;
+  transition:
+    background-color var(--motion-standard) var(--motion-ease-out),
+    border-color var(--motion-standard) var(--motion-ease-out),
+    color var(--motion-standard) var(--motion-ease-out);
+}
+
+.shell .rail-heading {
+  padding-left: 16px;
+  transition:
+    padding var(--motion-standard) var(--motion-ease-out),
+    gap var(--motion-standard) var(--motion-ease-out);
+}
+
+.shell.collapsed .rail-heading {
+  padding-left: 4px;
+  gap: 0;
+  justify-content: flex-start;
+}
+
+.shell .rail .wordmark {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 140px;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    max-width var(--motion-standard) var(--motion-ease-out),
+    opacity var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-standard) var(--motion-ease-out);
+}
+
+.shell.collapsed .rail .wordmark {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+}
+
+.shell .rail :is(a, .logout) {
+  position: relative;
+  justify-content: flex-start;
+  padding: 0 16px;
+  gap: 12px;
+  transition:
+    gap var(--motion-standard) var(--motion-ease-out),
+    padding var(--motion-standard) var(--motion-ease-out),
+    background-color var(--press) var(--ease-out),
+    transform var(--press) var(--ease-out);
+}
+
+.shell.collapsed .rail :is(a, .logout) {
+  justify-content: flex-start;
+  padding: 0 16px;
+  gap: 0;
+}
+
+.shell .rail .rail-label {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 160px;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    max-width var(--motion-standard) var(--motion-ease-out),
+    opacity var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-standard) var(--motion-ease-out);
+}
+
+.shell.collapsed .rail .rail-label {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+}
+
+.shell .rail a.router-link-active {
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* Collapsed rail tooltip (RULE-008 warm-window intent) */
+.shell .rail-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  padding: 6px 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  transition:
+    opacity var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.shell .rail-tooltip[data-open='true'] {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Restrained repeatable button & control feedback (RULE-002) */
+.shell button,
+.shell .button {
+  transition:
+    transform var(--press) var(--ease-out),
+    background-color var(--press) var(--ease-out),
+    border-color var(--press) var(--ease-out);
+}
+
+.shell button:active:not(:disabled):not([aria-disabled='true']),
+.shell .button:active:not([aria-disabled='true']) {
+  transform: scale(0.97);
+}
+
+.shell button:disabled,
+.shell .button[aria-disabled='true'] {
+  transform: none;
+}
+
+/* Surface variety via rules and dividers */
+.shell .details > div {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shell tbody tr {
+  transition: background-color var(--motion-fast) var(--motion-ease-out);
+}
+
+.shell tbody tr:hover {
+  background: #f3f5f0;
+}
+
+/* Dialog entrance (RULE-001: never scale from 0) */
+@keyframes shell-dialog-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.shell dialog[open] {
+  animation: shell-dialog-enter 240ms var(--motion-ease-soft) both;
+}
+
+/* Flat inline/edge-accent notifications with no rounded rectangles, keeping live semantics */
+.shell .error,
+.shell .notice {
+  border-radius: 0;
+  border: 0;
+  border-left: 3px solid var(--critical);
+  background: transparent;
+  color: var(--critical);
+  padding: 6px 0 6px 12px;
+  overflow-wrap: anywhere;
+}
+
+.shell .panel > .error,
+.shell .panel > .notice {
+  margin: 12px 16px;
+}
+
+.shell .notice {
+  border-left-color: var(--focus);
+  background: transparent;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+@keyframes shell-error-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(1px);
+  }
+}
+
+.shell .error {
+  animation: shell-error-shake 320ms ease-in-out 1;
+}
+
+/* Loading status entrance */
+@keyframes shell-status-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.shell .load-status.visible {
+  animation: shell-status-enter var(--motion-fast) var(--motion-ease-out) both;
+}
+
+/* Workbook import & restore guidance */
+.shell dialog {
+  width: min(100% - 28px, 560px);
+}
+
+.shell .wb-hint,
+.shell .wb-meta {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.shell .wb-hint a,
+.shell .wb-guidance a {
+  font-weight: 650;
+}
+
+.shell .wb-next-step {
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.shell .wb-summary {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shell .wb-summary-counts {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .wb-guidance {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0 10px 12px;
+  border-left: 3px solid var(--border);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.shell .wb-guidance-error {
+  border-left-color: var(--critical);
+}
+
+.shell .wb-guidance-warn {
+  border-left-color: var(--focus);
+  background: #f5f6eb;
+  padding: 12px;
+}
+
+.shell .wb-guidance-title {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.shell .wb-guidance-error .wb-guidance-title {
+  color: var(--critical);
+}
+
+.shell .wb-options {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.shell .wb-issue-group {
+  display: grid;
+  gap: 8px;
+}
+
+.shell .wb-issue-heading {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.shell .wb-issue-list {
+  list-style: none;
+  padding-left: 0;
+  max-height: none;
+  overflow: visible;
+  display: grid;
+  gap: 8px;
+}
+
+.shell .wb-issue-item {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.shell .wb-issue-error {
+  border-left-color: var(--critical);
+}
+
+.shell .wb-issue-warn {
+  border-left-color: var(--focus);
+}
+
+.shell .wb-issue-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shell .wb-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border);
+}
+
+.shell .wb-badge-error {
+  color: var(--critical);
+  border-color: var(--critical);
+}
+
+.shell .wb-badge-warn {
+  color: var(--primary);
+  border-color: var(--focus);
+  background: var(--selected);
+}
+
+.shell .wb-issue-loc {
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell .wb-issue-msg {
+  font-size: 0.875rem;
+}
+
+.shell .wb-issue-fix {
+  font-size: 0.82rem;
+}
+
+/* Reusable Excel / workbook action section */
+.shell .workbook-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: #f5f7f3;
+}
+
+.shell .workbook-actions-label {
+  font-size: var(--type-meta, 0.8125rem);
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+
+.shell .workbook-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.shell .workbook-action-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: var(--type-control, 0.875rem);
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    transform var(--press) var(--ease-out),
+    background-color var(--press),
+    border-color var(--press),
+    color var(--press);
+}
+
+.shell .workbook-action-btn:hover {
+  background: #f0f2ed;
+  border-color: var(--primary);
+  text-decoration: none;
+}
+
+.shell .workbook-action-btn-primary {
+  background: #e6ece2;
+  border-color: #8f9c88;
+  color: var(--primary);
+}
+
+.shell .workbook-action-btn-primary:hover {
+  background: #dce4d7;
+  border-color: var(--primary);
+}
+
+.shell .workbook-action-btn-quiet {
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.shell .workbook-action-btn-quiet:hover {
+  background: var(--surface);
+  border-color: var(--primary);
+  color: var(--text);
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .shell .workbook-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shell .workbook-actions-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .shell .workbook-action-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell .rail-heading,
+  .shell .wordmark,
+  .shell .rail :is(a, .logout),
+  .shell .rail .rail-label,
+  .shell .rail-tooltip,
+  .shell button,
+  .shell .button,
+  .shell tbody tr {
+    transition-duration: 0.01ms !important;
+  }
+
+  .shell dialog[open],
+  .shell .error,
+  .shell .load-status.visible {
+    animation: none !important;
+  }
+
+  .shell button:active:not(:disabled):not([aria-disabled='true']),
+  .shell .button:active:not([aria-disabled='true']) {
+    transform: none;
+  }
+}

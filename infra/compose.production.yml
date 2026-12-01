@@ -1,0 +1,79 @@
+name: paaredi-v2
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+    environment:
+      POSTGRES_DB: paaredi
+      POSTGRES_USER: paaredi
+      POSTGRES_PASSWORD: ${PAAREDI_DB_PASSWORD:?Set PAAREDI_DB_PASSWORD}
+    networks: [data]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "paaredi", "-d", "paaredi"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  redis:
+    image: redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  api:
+    image: ${PAAREDI_API_IMAGE:?Set PAAREDI_API_IMAGE}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: redis://redis:6379/
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?Set PUBLIC_APP_URL}
+      BEHIND_WEB_PROXY: "1"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
+    networks: [frontend, data, mail]
+    volumes:
+      - snapshots:/var/lib/paaredi/snapshots
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "paaredi-api", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  web:
+    image: ${PAAREDI_WEB_IMAGE:?Set PAAREDI_WEB_IMAGE}
+    environment:
+      NO_PROXY: api,localhost,127.0.0.1
+      no_proxy: api,localhost,127.0.0.1
+      TRUSTED_GATEWAY_CIDR: ${TRUSTED_GATEWAY_CIDR:-127.0.0.1/32}
+    networks:
+      caddy:
+        aliases: [paaredi-v2-web]
+      frontend: {}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+networks:
+  caddy:
+    external: true
+    name: ${PAAREDI_CADDY_NETWORK:-caddy_net}
+  frontend:
+    internal: true
+  data:
+    internal: true
+  mail: {}
+volumes:
+  postgres:
+  snapshots:
