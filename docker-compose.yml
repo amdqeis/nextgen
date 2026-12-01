@@ -1,8 +1,7 @@
 services:
   backend:
     build:
-      context: .
-      dockerfile: infra/Dockerfile.api
+      context: ./apps/api
     container_name: nextgen_backend
     env_file:
       - .env
@@ -10,6 +9,7 @@ services:
       BIND_ADDR: "0.0.0.0:8080"
       BEHIND_WEB_PROXY: "1"
       SNAPSHOT_DIR: /var/lib/paaredi/snapshots
+      PUBLIC_APP_URL: "${PUBLIC_APP_URL:-http://127.0.0.1:3000}"
     volumes:
       - backend_snapshots:/var/lib/paaredi/snapshots
     expose:
@@ -26,8 +26,7 @@ services:
 
   frontend:
     build:
-      context: .
-      dockerfile: infra/Dockerfile.web
+      context: ./apps/web
     container_name: nextgen_frontend
     depends_on:
       backend:
