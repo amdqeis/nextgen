@@ -18,7 +18,6 @@ use crate::{App, Error, Result, data};
 
 const IDLE: i64 = 1800;
 const MAX_AGE: i64 = 43200;
-const REMEMBER_AGE: i64 = 30 * 24 * 60 * 60;
 const COOKIE: &str = "paaredi_session";
 
 #[derive(Clone, Serialize, sqlx::FromRow)]
@@ -65,13 +64,9 @@ pub struct Session {
 }
 
 impl Session {
-    fn ttl_at(&self, now: i64) -> i64 {
-        let remaining = self.expires - now;
-        if self.remember_me {
-            remaining
-        } else {
-            remaining.min(IDLE)
-        }
+    fn ttl_at(&self, now: i64) -> Option<i64> {
+        let permanent = self.remember_me && self.actor.is_some();
+        (!permanent).then(|| self.expires.saturating_sub(now).min(IDLE))
     }
 }
 
@@ -92,10 +87,18 @@ fn cookie_token(headers: &HeaderMap) -> Option<&str> {
         .map(|(_, value)| value)
 }
 
-fn cookie(secure: bool, id: &str, max_age: Option<i64>) -> HeaderValue {
+enum CookieLifetime {
+    Browser,
+    MaxAge(i64),
+    Permanent,
+}
+
+fn cookie(secure: bool, id: &str, lifetime: CookieLifetime) -> HeaderValue {
     let mut value = format!("{COOKIE}={id}; Path=/; HttpOnly; SameSite=Lax");
-    if let Some(max_age) = max_age {
-        value.push_str(&format!("; Max-Age={max_age}"));
+    match lifetime {
+        CookieLifetime::Browser => {}
+        CookieLifetime::MaxAge(seconds) => value.push_str(&format!("; Max-Age={seconds}")),
+        CookieLifetime::Permanent => value.push_str("; Expires=Fri, 31 Dec 9999 23:59:59 GMT"),
     }
     if secure {
         value.push_str("; Secure");
@@ -104,12 +107,17 @@ fn cookie(secure: bool, id: &str, max_age: Option<i64>) -> HeaderValue {
 }
 
 async fn write_session(app: &App, id: &str, session: &Session) -> Result<()> {
-    let ttl = session.ttl_at(Utc::now().timestamp()).max(1) as u64;
     let serialized = serde_json::to_string(session).map_err(|_| Error::unavailable())?;
-    app.redis
-        .clone()
-        .set_ex::<_, _, ()>(format!("session:{id}"), serialized, ttl)
-        .await?;
+    let key = format!("session:{id}");
+    let mut redis = app.redis.clone();
+    match session.ttl_at(Utc::now().timestamp()) {
+        None => redis.set::<_, _, ()>(key, serialized).await?,
+        Some(ttl) => {
+            redis
+                .set_ex::<_, _, ()>(key, serialized, ttl.max(1) as u64)
+                .await?
+        }
+    }
     Ok(())
 }
 
@@ -119,16 +127,26 @@ async fn new_session(
     remember_me: bool,
 ) -> Result<(Session, HeaderValue)> {
     let id = token();
-    let max_age = if remember_me { REMEMBER_AGE } else { MAX_AGE };
+    let remember_me = remember_me && actor.is_some();
     let session = Session {
         csrf: token(),
-        expires: Utc::now().timestamp() + max_age,
+        expires: if remember_me {
+            0
+        } else {
+            Utc::now().timestamp() + MAX_AGE
+        },
         actor: actor.map(|actor| (actor.uid, actor.auth_version, actor.auth_epoch)),
         remember_me,
     };
     write_session(app, &id, &session).await?;
-    let cookie_age = (remember_me || actor.is_none()).then_some(max_age);
-    Ok((session, cookie(app.secure, &id, cookie_age)))
+    let lifetime = if remember_me {
+        CookieLifetime::Permanent
+    } else if actor.is_some() {
+        CookieLifetime::Browser
+    } else {
+        CookieLifetime::MaxAge(MAX_AGE)
+    };
+    Ok((session, cookie(app.secure, &id, lifetime)))
 }
 
 async fn read_session(app: &App, headers: &HeaderMap) -> Result<Option<Session>> {
@@ -140,7 +158,13 @@ async fn read_session(app: &App, headers: &HeaderMap) -> Result<Option<Session>>
     let raw: Option<String> = redis.get(&key).await?;
     let Some(raw) = raw else { return Ok(None) };
     let session: Session = serde_json::from_str(&raw).map_err(|_| Error::unavailable())?;
-    let ttl = session.ttl_at(Utc::now().timestamp());
+    let Some(ttl) = session.ttl_at(Utc::now().timestamp()) else {
+        // Older remembered sessions have a Redis expiry. PERSIST cannot recreate a deleted key.
+        if session.expires != 0 {
+            redis.persist::<_, bool>(&key).await?;
+        }
+        return Ok(Some(session));
+    };
     if ttl <= 0 {
         return Ok(None);
     }
@@ -288,10 +312,20 @@ pub async fn session(State(app): State<App>, headers: HeaderMap) -> Result<Respo
     if let Some(session) = read_session(&app, &headers).await? {
         let actor = actor_for(&app, &session).await?;
         if session.actor.is_none() || actor.is_some() {
-            return Ok(data(
-                json!({"user":actor.map(|user| user.view()),"csrf_token":session.csrf}),
-            )
-            .into_response());
+            let mut response =
+                data(json!({"user":actor.map(|user| user.view()),"csrf_token":session.csrf}))
+                    .into_response();
+            if session.remember_me
+                && session.actor.is_some()
+                && let Some(id) = cookie_token(&headers)
+            {
+                // Browsers cap cookie lifetimes, so renew upon authenticated app startup.
+                response.headers_mut().insert(
+                    header::SET_COOKIE,
+                    cookie(app.secure, id, CookieLifetime::Permanent),
+                );
+            }
+            return Ok(response);
         }
         drop_session(&app, &headers).await?;
     }
@@ -401,7 +435,10 @@ pub async fn logout(State(app): State<App>, headers: HeaderMap) -> Result<Respon
     drop_session(&app, &headers).await?;
     Ok((
         StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, cookie(app.secure, "", Some(0)))],
+        [(
+            header::SET_COOKIE,
+            cookie(app.secure, "", CookieLifetime::MaxAge(0)),
+        )],
     )
         .into_response())
 }
@@ -449,7 +486,10 @@ pub async fn change_password(
     let _ = drop_session(&app, &headers).await;
     Ok((
         StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, cookie(app.secure, "", Some(0)))],
+        [(
+            header::SET_COOKIE,
+            cookie(app.secure, "", CookieLifetime::MaxAge(0)),
+        )],
     )
         .into_response())
 }
@@ -522,8 +562,8 @@ mod tests {
         let session: Session =
             serde_json::from_value(json!({"csrf":"test","expires":4000,"actor":null})).unwrap();
         assert!(!session.remember_me);
-        assert_eq!(session.ttl_at(1000), IDLE);
-        assert_eq!(session.ttl_at(3900), 100);
+        assert_eq!(session.ttl_at(1000), Some(IDLE));
+        assert_eq!(session.ttl_at(3900), Some(100));
 
         let credentials: Credentials =
             serde_json::from_value(json!({"username":"user","password":"test"})).unwrap();
@@ -531,30 +571,32 @@ mod tests {
     }
 
     #[test]
-    fn persistent_session_ttl_does_not_slide_past_its_deadline() {
-        let session = Session {
+    fn remembered_sessions_have_no_ttl_including_previous_records() {
+        let mut session = Session {
             csrf: "test".into(),
-            expires: 1000 + REMEMBER_AGE,
-            actor: None,
+            expires: 0,
+            actor: Some((1, Uuid::nil(), Uuid::nil())),
             remember_me: true,
         };
-        assert_eq!(session.ttl_at(1000), 2_592_000);
-        assert_eq!(session.ttl_at(1000 + IDLE + 1), REMEMBER_AGE - IDLE - 1);
-        assert_eq!(session.ttl_at(session.expires), 0);
+        assert_eq!(session.ttl_at(i64::MAX), None);
+        session.expires = 2_592_000;
+        assert_eq!(session.ttl_at(2_592_001), None);
+        session.actor = None;
+        assert_eq!(session.ttl_at(1000), Some(IDLE));
     }
 
     #[test]
     fn cookie_persistence_is_explicit_and_logout_expires_the_same_cookie() {
-        let browser = cookie(true, "test", None);
-        let persistent = cookie(true, "test", Some(REMEMBER_AGE));
-        let logout = cookie(true, "", Some(0));
+        let browser = cookie(true, "test", CookieLifetime::Browser);
+        let persistent = cookie(true, "test", CookieLifetime::Permanent);
+        let logout = cookie(true, "", CookieLifetime::MaxAge(0));
         assert_eq!(
             browser.to_str().unwrap(),
             "paaredi_session=test; Path=/; HttpOnly; SameSite=Lax; Secure"
         );
         assert_eq!(
             persistent.to_str().unwrap(),
-            "paaredi_session=test; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure"
+            "paaredi_session=test; Path=/; HttpOnly; SameSite=Lax; Expires=Fri, 31 Dec 9999 23:59:59 GMT; Secure"
         );
         assert_eq!(
             logout.to_str().unwrap(),

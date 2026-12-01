@@ -224,7 +224,7 @@ async function submit() {
           <div class="auth-actions">
             <label class="auth-remember">
               <input v-model="rememberMe" type="checkbox" :disabled="submitting" />
-              <span>Ingat saya selama 30 hari</span>
+              <span>Ingat saya</span>
             </label>
             <button type="submit" class="public-primary auth-submit" :aria-disabled="Boolean(busy)">
               {{ signedIn ? 'Berhasil masuk' : submitting ? 'Memeriksa…' : sessionPending ? 'Menyiapkan sesi…' : 'Masuk' }}

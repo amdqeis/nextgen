@@ -77,7 +77,7 @@ Pengubahan role sendiri oleh SUPERADMIN boleh dilakukan jika masih ada superadmi
 | --- | --- | --- |
 | SEC-001 | Password kompatibel | Bcrypt untuk akun baru dan verifikasi hash backup lama; cost 12 untuk hash baru; tidak pernah mengirim hash dalam DTO akun/profil |
 | SEC-002 | Sesi opaque | Cookie berisi token acak kriptografis minimal 256 bit; metadata sesi berada di Redis; cookie HttpOnly, Secure pada produksi, SameSite=Lax, Path=/ tanpa Domain lintas subdomain |
-| SEC-003 | Masa sesi | Timeout tidak aktif 30 menit dan batas absolut 12 jam; rotasi token pada login/perubahan password; logout menghapus sesi server |
+| SEC-003 | Masa sesi | Sesi reguler berakhir setelah 30 menit tidak aktif atau 12 jam sejak login. Dengan Ingat saya, sesi server berlaku sampai logout atau pencabutan akses. Token dirotasi saat login dan perubahan password membatalkan sesi. |
 | SEC-004 | CSRF dan origin | Semua mutasi, termasuk login/logout/reset/impor/restore, membutuhkan token CSRF terikat sesi dan pemeriksaan Origin; CORS tidak dibuka ke origin sembarang |
 | SEC-005 | Pembatasan percobaan | Login: 5 gagal per kombinasi username ternormalisasi dan IP per 15 menit, ditambah 30 per IP; reset: 3 permintaan per email dan 20 per IP per jam; OTP maksimal 5 tebakan per challenge |
 | SEC-006 | OTP sekali pakai | Enam digit dengan nol awal dipertahankan, acak kriptografis, TTL 10 menit, challenge opaque terikat email/purpose, nilai tersimpan sebagai hash; pengiriman ulang membatalkan OTP sebelumnya |

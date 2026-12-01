@@ -95,7 +95,7 @@ Query laporan/dashboard/chart: reference_date default hari ini dan rw opsional; 
 | Metode dan path | Input | Output/kebijakan |
 | --- | --- | --- |
 | GET /auth/session | Cookie bila ada | 200 data berisi user: Actor atau null dan csrf_token; membuat sesi anonim bila diperlukan, no-store |
-| POST /auth/login | username, password | 200 Actor dan cookie sesi yang dirotasi; salah kredensial 401 |
+| POST /auth/login | username, password, remember_me opsional | 200 Actor dan cookie sesi yang dirotasi. Opsi remember_me mengaktifkan sesi permanen. Kredensial salah menghasilkan 401. |
 | POST /auth/logout | Body kosong | 204, hapus sesi/cookie |
 | GET /me | Sesi | 200 Actor; tidak membawa password/hash/auth_version |
 | POST /auth/change-password | current_password, new_password, confirm_password | 204, hapus pembatasan password sementara dan batalkan sesi; login ulang |

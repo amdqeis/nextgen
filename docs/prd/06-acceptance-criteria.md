@@ -25,7 +25,7 @@ Untuk fixture format lama, ekstrak kontrak dari source atau gunakan helper teris
 | AC-AUTH-004 | FR-AUTH-004, SEC-005 | Reset untuk email ada/tidak ada | Bentuk/pesan umum sama; rate limit tidak bisa dihindari dengan cookie baru |
 | AC-AUTH-005 | FR-AUTH-005, SEC-006 | OTP benar, salah lima kali, kedaluwarsa, leading zero, sudah dipakai, dan diganti oleh resend | Hanya OTP terkini yang belum dipakai dan belum kedaluwarsa diterima; OTP diperlakukan sebagai string |
 | AC-AUTH-006 | FR-AUTH-006, FR-AUTH-007 | Ganti/reset password dan akses dengan cookie lama | Password berubah, sesi lama invalid, login ulang diperlukan; Back browser tidak membuka data privat dari cache |
-| AC-AUTH-007 | SEC-002, SEC-003 | Periksa cookie, logout, timeout idle, dan batas absolut | Flag/path benar; sesi tidak berlaku sesudah logout, 30 menit idle, atau 12 jam absolut |
+| AC-AUTH-007 | SEC-002, SEC-003 | Periksa cookie, logout, serta kedua pilihan Ingat saya | Sesi reguler mengikuti batas 30 menit idle dan 12 jam absolut. Sesi yang diingat memiliki TTL Redis -1 dan pengguna tetap masuk setelah browser dibuka ulang. Logout membatalkan kedua jenis sesi. |
 | AC-AUTH-008 | FR-AUTH-008 | Login sebagai USER | Hanya profil/status penugasan; dashboard/laporan/API data tidak dapat diakses |
 | AC-AUTH-009 | FR-AUTH-002, SEC-004 | next menunjuk origin luar dan POST tanpa CSRF/Origin valid | Tidak terjadi open redirect; mutasi ditolak tanpa perubahan data |
 | AC-AUTH-010 | SEC-007, TECH-004 | Redis/SMTP/database dimatikan pada alur yang membutuhkan layanan tersebut | Error dapat dipahami, tidak ada bypass akses/sukses semu; secret koneksi tidak keluar |

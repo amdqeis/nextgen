@@ -174,7 +174,7 @@ export interface paths {
                         username: string;
                         password: string;
                         /**
-                         * @description Opt in to a persistent session for up to 30 days.
+                         * @description Keep the authenticated session until logout or revocation, with no server-side expiry.
                          * @default false
                          */
                         remember_me?: boolean;

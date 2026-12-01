@@ -58,6 +58,7 @@
 - Login dan logout publik lulus untuk 14/14 akun. Sesi lama RW1 menjadi anonim dan password lamanya ditolak dengan HTTP 401.
 - Daftar kredensial lokal diperbarui dengan mode 600. Akun dapat memakai password baru langsung pada halaman login produksi.
 
-- Opsi Ingat saya berlaku hingga 30 hari sejak login. Sesi reguler dan rekaman Redis lama tetap mengikuti tenggat reguler di server.
+- Opsi Ingat saya membuat sesi terautentikasi permanen di Redis. Logout, perubahan password dan pencabutan akses membatalkan sesi. Cookie diperbarui saat aplikasi dibuka kembali.
+- Rekaman Ingat saya dari versi 30 hari kehilangan TTL saat pertama kali diakses kembali dengan cookie yang masih valid. Sesi reguler mengikuti batas menganggur 30 menit dan batas total 12 jam.
 - Tes Rust (13/13) dan Playwright portal (13/13), build web, lint, pemeriksaan kontrak API, dan token desain lulus.
 - Redis persisten di Compose Server1Abdimas mempertahankan sesi ketika image backend dan frontend diperbarui.

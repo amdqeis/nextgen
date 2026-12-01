@@ -153,3 +153,7 @@ Compose VPS menjalankan Redis pada jaringan internal dengan volume persisten unt
 ## 2026-12-01 — Batas sesi Ingat saya
 
 Sesi yang dipilih lewat Ingat saya memakai cookie persisten dan tenggat Redis 30 hari sejak login. Akses berikutnya memakai sisa waktu dari tenggat yang sama agar cookie tetap dapat dipakai setelah browser ditutup dengan batas waktu yang jelas. Sesi reguler memakai cookie sesi browser, dengan batas menganggur 30 menit dan batas total 12 jam di server. Penyimpanan sesi lama tetap dapat dibaca dan pencabutan sesi lewat logout atau perubahan akun tetap berlaku.
+
+## 2026-12-02 — Sesi permanen untuk Ingat saya
+
+Pengguna meminta sesi permanen. Keputusan ini menggantikan durasi 30 hari di atas. Redis menyimpan sesi terautentikasi yang dipilih sampai logout atau pencabutan akses. Karena browser membatasi retensi cookie, API menerbitkan ulang cookie HttpOnly saat memverifikasi sesi yang diingat pada pembukaan aplikasi. Sesi lama yang masih valid dapat beralih melalui akses berikutnya.

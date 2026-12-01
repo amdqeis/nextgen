@@ -220,7 +220,7 @@ test.describe('PAAREDI public portal', () => {
     await page.getByLabel('Username').fill('petugas-rw12')
     await page.getByLabel('Password', { exact: true }).fill('SandiUji12345!')
 
-    const remember = page.getByRole('checkbox', { name: 'Ingat saya selama 30 hari' })
+    const remember = page.getByRole('checkbox', { name: 'Ingat saya', exact: true })
     const signIn = page.getByRole('button', { name: 'Masuk', exact: true })
     await expect(remember).not.toBeChecked()
     for (const selected of [false, true]) {
