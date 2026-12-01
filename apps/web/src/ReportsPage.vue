@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarDays, MapPin } from 'lucide-vue-next'
+import { CalendarDays, MapPin, RotateCcw } from 'lucide-vue-next'
 import { api, auth, errorText } from './api'
 import type { paths } from './api-schema'
+import {
+  DEFAULT_AGE_RANGES,
+  type AgeRange,
+  aggregateAgeDistribution,
+  countAgeRange,
+  formatAgeRangeLabel,
+  parseCustomAgeRange,
+} from './age-ranges'
 import { readReferenceDate, readRw, reportQuery } from './report-scope'
 import ReportGroupPanel from './ReportGroupPanel.vue'
 import ReportChartPanel, { type ChartDatum } from './ReportChartPanel.vue'
@@ -32,6 +40,7 @@ const kbPending = ref(false)
 const kbError = ref('')
 
 const ageDist = ref<AgeDistributionResponse['data']>()
+const loadedDistFilters = ref<string | null>(null)
 const distPending = ref(false)
 const distError = ref('')
 
@@ -45,6 +54,7 @@ let distRequest: AbortController | undefined
 let rwRequest: AbortController | undefined
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' })
+const number = new Intl.NumberFormat('id-ID')
 const canViewByRw = computed(() => !lockedRw.value && !appliedRw.value)
 
 const filters = computed(() => {
@@ -57,13 +67,38 @@ const filters = computed(() => {
 const scopeLabel = computed(() => (appliedRw.value ? `RW ${appliedRw.value}` : 'Semua RW'))
 const scopeDateLabel = computed(() => dateFormat.format(new Date(appliedDate.value)))
 
+const customAgeDraft = ref('')
+const appliedCustomRange = ref<AgeRange | null>(null)
+const customAgeError = ref('')
+const rangeShake = ref(false)
+let shakeTimer: ReturnType<typeof setTimeout> | undefined
+
+const hasCurrentAgeDistribution = computed(
+  () =>
+    Boolean(ageDist.value) &&
+    loadedDistFilters.value === filters.value &&
+    !distError.value &&
+    !distPending.value,
+)
+
+const appliedCustomRangeLabel = computed(() =>
+  appliedCustomRange.value ? formatAgeRangeLabel(appliedCustomRange.value) : '',
+)
+
+const customAgeCount = computed(() =>
+  appliedCustomRange.value && hasCurrentAgeDistribution.value && ageDist.value
+    ? countAgeRange(ageDist.value.groups, appliedCustomRange.value)
+    : null,
+)
+
+const customAgeDescribedBy = computed(() =>
+  customAgeError.value ? 'custom-age-error custom-age-hint' : 'custom-age-hint',
+)
+
 const ageDistItems = computed<ChartDatum[]>(() =>
-  (ageDist.value?.groups ?? []).map((item) => ({
-    key: item.age,
-    label: item.label,
-    total: item.total,
-    ariaLabel: `Usia ${item.label} tahun: ${item.total} anak`,
-  })),
+  ageDist.value
+    ? aggregateAgeDistribution(ageDist.value.groups, DEFAULT_AGE_RANGES)
+    : [],
 )
 
 const rwChartItems = computed<ChartDatum[]>(() =>
@@ -117,16 +152,23 @@ async function loadAgeDistribution() {
   distRequest?.abort()
   const current = new AbortController()
   distRequest = current
+  const requestFilters = filters.value
   distPending.value = true
   distError.value = ''
   try {
     const response = await api<AgeDistributionResponse>(
-      '/charts/age-distribution?' + filters.value,
+      '/charts/age-distribution?' + requestFilters,
       { signal: current.signal },
     )
-    if (!current.signal.aborted) ageDist.value = response.data
+    if (!current.signal.aborted) {
+      ageDist.value = response.data
+      loadedDistFilters.value = requestFilters
+    }
   } catch (reason) {
-    if (!current.signal.aborted) distError.value = errorText(reason)
+    if (!current.signal.aborted) {
+      loadedDistFilters.value = null
+      distError.value = errorText(reason)
+    }
   } finally {
     if (!current.signal.aborted) distPending.value = false
   }
@@ -166,6 +208,39 @@ function loadAll() {
   void loadByRw()
 }
 
+function triggerRangeShake() {
+  if (shakeTimer) clearTimeout(shakeTimer)
+  rangeShake.value = false
+  requestAnimationFrame(() => {
+    rangeShake.value = true
+    shakeTimer = setTimeout(() => {
+      rangeShake.value = false
+    }, 380)
+  })
+}
+
+function clearRangeError() {
+  customAgeError.value = ''
+}
+
+function clearCustomAgeRange() {
+  customAgeDraft.value = ''
+  appliedCustomRange.value = null
+  customAgeError.value = ''
+}
+
+function applyCustomAgeRange() {
+  const result = parseCustomAgeRange(customAgeDraft.value)
+  if (!result.ok) {
+    customAgeError.value = result.message
+    triggerRangeShake()
+    return
+  }
+  customAgeError.value = ''
+  appliedCustomRange.value = result.range
+  customAgeDraft.value = result.canonical
+}
+
 function applyFilters() {
   return router.replace({
     query: reportQuery(queryDate.value, rw.value),
@@ -187,6 +262,7 @@ watch(
 )
 
 onUnmounted(() => {
+  if (shakeTimer) clearTimeout(shakeTimer)
   ageRequest?.abort()
   kbRequest?.abort()
   distRequest?.abort()
@@ -263,17 +339,95 @@ onUnmounted(() => {
         <ReportChartPanel
           id="distribusi-usia"
           title="Distribusi usia"
-          subtitle="Sebaran usia per tahun, termasuk kelompok 25+."
-          unit-label="Usia (tahun)"
+          subtitle="Rekap sebaran usia bawaan 0–2, 3–6, dan 7–10 tahun."
+          unit-label="Rentang usia (tahun)"
           :items="ageDistItems"
           :reference-date="ageDist?.reference_date"
-          :total="ageDist?.total"
           :pending="distPending"
           :error="distError"
-          table-caption="Tabel distribusi usia sampai kelompok 25+"
+          table-caption="Tabel distribusi usia sesuai rentang bawaan"
           scroll-reveal
           @retry="loadAgeDistribution"
-        />
+        >
+          <template #controls>
+            <form
+              class="age-range-controls"
+              novalidate
+              aria-label="Hitung rentang usia custom"
+              @submit.prevent="applyCustomAgeRange"
+            >
+              <div class="custom-age-field">
+                <label for="custom-age-range">Rentang usia custom</label>
+                <div
+                  class="custom-age-row"
+                  :data-invalid="Boolean(customAgeError) || undefined"
+                  :data-shake="rangeShake && Boolean(customAgeError) ? 'true' : undefined"
+                >
+                  <input
+                    id="custom-age-range"
+                    v-model="customAgeDraft"
+                    type="text"
+                    placeholder="Contoh: 4–8"
+                    autocomplete="off"
+                    :aria-invalid="Boolean(customAgeError) || undefined"
+                    :aria-describedby="customAgeDescribedBy"
+                    @input="clearRangeError"
+                  />
+                  <button type="submit" class="primary" :disabled="distPending">Hitung</button>
+                  <button
+                    type="button"
+                    class="age-range-tertiary"
+                    :disabled="!customAgeDraft.trim() && !appliedCustomRange && !customAgeError"
+                    @click="clearCustomAgeRange"
+                  >
+                    <RotateCcw :size="14" aria-hidden="true" />
+                    Reset
+                  </button>
+                </div>
+                <p id="custom-age-hint" class="age-range-hint">
+                  Usia 0–24 tahun. Contoh 4–8.
+                </p>
+              </div>
+
+              <p
+                v-if="customAgeError"
+                id="custom-age-error"
+                class="age-range-error"
+                role="alert"
+                :data-shake="rangeShake ? 'true' : undefined"
+              >
+                {{ customAgeError }}
+              </p>
+
+              <div
+                v-if="appliedCustomRange && !distError"
+                class="custom-age-result"
+                role="status"
+                aria-live="polite"
+              >
+                <template v-if="hasCurrentAgeDistribution && customAgeCount !== null">
+                  <span class="custom-age-result-label">
+                    Rentang custom <strong>{{ appliedCustomRangeLabel }} tahun</strong>
+                  </span>
+                  <span class="custom-age-result-value">
+                    <strong>{{ number.format(customAgeCount) }}</strong> anak
+                  </span>
+                  <span class="custom-age-result-note">
+                    Terpisah dari total bawaan · {{ scopeLabel }}
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="custom-age-result-label">
+                    Rentang custom <strong>{{ appliedCustomRangeLabel }} tahun</strong>
+                  </span>
+                  <span class="custom-age-result-note">
+                    Menunggu data {{ scopeLabel }} ({{ scopeDateLabel }})…
+                  </span>
+                </template>
+              </div>
+            </form>
+          </template>
+        </ReportChartPanel>
 
         <ReportComparisonPanel
           :age-report="ageReport"

@@ -1,0 +1,209 @@
+/* Dedicated login-only stylesheet for PAAREDI (/login).
+ * Layered over landing.css so Landing, Reset, and Dashboard retain their exact appearance.
+ */
+
+.login-page {
+  background: #1c2219;
+  overflow-x: clip;
+}
+
+.login-scene {
+  position: relative;
+  flex: 1;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.login-hero-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 44%;
+}
+
+.login-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(18, 23, 17, 0.78) 0%,
+      rgba(18, 23, 17, 0.52) 38%,
+      rgba(18, 23, 17, 0.18) 66%,
+      rgba(18, 23, 17, 0.26) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(18, 23, 17, 0.44) 0%,
+      rgba(18, 23, 17, 0.08) 38%,
+      rgba(18, 23, 17, 0.48) 100%
+    );
+}
+
+.login-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: clamp(18px, 3.5svh, 36px);
+}
+
+.login-page .login-back {
+  color: rgba(251, 247, 237, 0.92);
+  text-shadow: 0 1px 10px rgba(18, 22, 16, 0.55);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-page .login-back:focus-visible {
+  outline: 2px solid var(--public-paper);
+  outline-offset: 3px;
+  text-decoration-color: currentColor;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: clamp(20px, 3vw, 30px) clamp(18px, 3vw, 28px);
+  border-radius: 14px;
+  background: var(--public-paper);
+  color: var(--public-ink);
+  box-shadow: 0 20px 48px rgba(14, 18, 13, 0.34);
+}
+
+.login-card h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.625rem, 1.35rem + 1.1vw, 2.125rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.login-card .auth-intro {
+  margin-top: 8px;
+}
+
+.login-card .auth-notice {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--selected);
+  color: var(--public-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-card .auth-form {
+  margin-top: 20px;
+}
+
+.login-card .auth-message-space {
+  min-height: 2.5rem;
+  padding-block: 0.25rem 0.375rem;
+}
+
+.login-card .auth-form-error {
+  min-height: 2.75rem;
+  padding-block: 0.25rem 0.5rem;
+}
+
+.login-card .auth-recovery {
+  margin-top: 4px;
+}
+
+.login-card .auth-account-note {
+  margin-top: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .login-page .login-back:hover:not([aria-disabled='true']) {
+    color: #ffffff;
+    text-decoration-color: currentColor;
+  }
+
+  .login-page .login-back:hover:not([aria-disabled='true']) svg {
+    transform: translateX(-2px);
+  }
+}
+
+@media (max-width: 820px) {
+  .login-hero-art {
+    object-position: 86% 46%;
+  }
+
+  .login-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(12, 20, 22, 0.72) 0%,
+      rgba(12, 20, 22, 0.54) 52%,
+      rgba(12, 20, 22, 0.72) 100%
+    );
+  }
+
+  .login-stage {
+    justify-content: flex-start;
+    align-items: center;
+    padding-block: 16px 28px;
+  }
+
+  .login-page .login-back {
+    align-self: flex-start;
+  }
+}
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .login-stage {
+    justify-content: flex-start;
+    gap: 8px;
+    padding-block: 12px 20px;
+  }
+
+  .login-card {
+    padding: 18px 22px;
+  }
+
+  .login-card .auth-form {
+    margin-top: 14px;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 620px) and (orientation: landscape) {
+  .login-card {
+    max-width: 32rem;
+  }
+
+  .login-card .auth-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    column-gap: 16px;
+  }
+
+  .login-card .auth-submit {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-page .login-back,
+  .login-page .login-back svg {
+    transition: none;
+    transform: none;
+  }
+}

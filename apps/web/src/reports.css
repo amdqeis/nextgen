@@ -13,12 +13,12 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  margin: 4px 0 18px;
+  gap: 12px;
+  margin: 0 0 12px;
 }
 
 .reports-header h1 {
-  margin: 5px 0 7px;
+  margin: 2px 0 4px;
 }
 
 .reports-header p:not(.eyebrow) {
@@ -30,9 +30,9 @@
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: 14px;
-  padding: 16px;
-  margin-bottom: 20px;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
   background: var(--report-surface-elevated);
 }
 
@@ -69,34 +69,33 @@
 
 .reports-sections {
   display: grid;
-  gap: 20px;
+  gap: 14px;
 }
 
 .reports-tables-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
   align-items: start;
 }
 
 .reports-charts-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
   align-items: start;
 }
 
-@container work (width >= 980px) {
+@container work (width >= 830px) {
   .reports-tables-grid {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 
   .reports-charts-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
-  #distribusi-usia,
-  .reports-charts-grid:not(:has(#per-rw)) #perbandingan-kelompok {
+  #per-rw {
     grid-column: 1 / -1;
   }
 }
@@ -116,18 +115,18 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
+  gap: 10px;
+  padding: 12px 16px;
 }
 
 .report-section-head h2 {
-  font-size: 1.12rem;
+  font-size: 1.08rem;
 }
 
 .report-section-head p {
-  margin-top: 4px;
+  margin-top: 3px;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
 }
 
 .report-section-actions {
@@ -146,17 +145,26 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  min-block-size: 5.75rem;
+  min-block-size: 4.5rem;
 }
 
-.report-group-panel table {
-  table-layout: fixed;
+.report-section-panel .table-scroll:focus-visible {
+  outline-offset: -3px;
 }
 
 .report-group-panel table :is(th, td) {
+  padding-block: 7px;
   padding-inline: clamp(4px, 1vw, 12px);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.report-group-panel table th[scope='row'] {
+  min-width: 0;
+}
+
+.report-group-panel table :is(th, td):not(:first-child) {
+  text-align: right;
 }
 
 @container work (width < 520px) {
@@ -185,10 +193,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-top: 1px solid var(--line);
   background: var(--report-surface-tinted);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 
 .report-error-box {
@@ -201,6 +209,10 @@
   padding: 6px 0 6px 12px;
   border-inline-start: 3px solid var(--critical);
   color: var(--critical);
+}
+
+.age-range-controls + .report-error-box {
+  margin-top: 16px;
 }
 
 .report-row-active {
@@ -248,9 +260,131 @@
   font-size: 0.88rem;
 }
 
+/* Single optional custom age-range control inside #distribusi-usia */
+.age-range-controls {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--report-surface-tinted);
+}
+
+.custom-age-field {
+  display: grid;
+  gap: 6px;
+}
+
+.custom-age-field label {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.custom-age-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-age-row input {
+  flex: 1 1 11rem;
+  max-width: 15rem;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-age-row input[aria-invalid='true'] {
+  border-color: var(--critical);
+}
+
+.custom-age-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.age-range-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.age-range-error {
+  margin: 8px 0 0;
+  color: var(--critical);
+  font-size: 0.84rem;
+  font-weight: 550;
+}
+
+.custom-age-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--report-surface-elevated);
+  font-size: 0.86rem;
+}
+
+.custom-age-result-label {
+  color: var(--text);
+}
+
+.custom-age-result-value {
+  color: var(--primary);
+  font-size: 0.96rem;
+}
+
+.custom-age-result-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+@keyframes age-range-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(1px); }
+}
+
+.custom-age-row[data-shake='true'],
+.age-range-error[data-shake='true'] {
+  animation: age-range-shake 350ms ease-in-out;
+}
+
+.age-range-tertiary {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.age-range-tertiary:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface);
+}
+
+@container work (width < 520px) {
+  .custom-age-row input {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .report-chart-wrap .table-scroll table :is(th, td) {
+    padding-inline: clamp(6px, 1.5vw, 12px);
+    white-space: normal;
+    font-size: 0.84rem;
+  }
+}
+
 /* Accessible animated bar chart */
 .report-chart-wrap {
-  padding: 16px;
+  padding: 12px 16px 14px;
   border-top: 1px solid var(--line);
 }
 
@@ -260,8 +394,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 28px;
-  margin-bottom: 12px;
+  min-height: 26px;
+  margin-bottom: 10px;
   font-size: 0.84rem;
   color: var(--muted);
 }
@@ -282,6 +416,18 @@
   overflow-x: auto;
 }
 
+#distribusi-usia .report-vchart {
+  grid-auto-columns: minmax(52px, 1fr);
+}
+
+#distribusi-usia .report-vchart-track {
+  max-width: 42px;
+}
+
+#distribusi-usia .report-vchart-label {
+  white-space: nowrap;
+}
+
 .report-chart-scroll-hint {
   color: var(--muted);
   font-size: var(--type-meta, 0.8125rem);
@@ -289,7 +435,19 @@
 }
 
 @container work (width >= 700px) {
-  .report-chart-scroll-hint {
+  #distribusi-usia .report-vchart {
+  grid-auto-columns: minmax(52px, 1fr);
+}
+
+#distribusi-usia .report-vchart-track {
+  max-width: 42px;
+}
+
+#distribusi-usia .report-vchart-label {
+  white-space: nowrap;
+}
+
+.report-chart-scroll-hint {
     display: none;
   }
 }
@@ -320,7 +478,7 @@
   align-items: flex-end;
   width: 100%;
   max-width: 28px;
-  height: 144px;
+  height: 112px;
   border-radius: 4px 4px 2px 2px;
   background: rgba(48, 59, 45, 0.08);
   overflow: hidden;
@@ -333,10 +491,14 @@
   background: var(--report-bar-secondary);
   transform-origin: bottom center;
   transform: scaleY(var(--bar-scale));
-  animation: report-bar-enter 340ms var(--ease-out);
+  animation: report-bar-enter 240ms var(--ease-out);
   transition:
-    transform 340ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 220ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     background-color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.report-vchart[data-settled='true'] .report-vchart-bar {
+  animation: none;
 }
 
 @keyframes report-bar-enter {
@@ -374,14 +536,14 @@
 /* Comparison bars */
 .report-compare-list {
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
 }
 
 .report-compare-group-title {
   margin: 4px 0 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -396,7 +558,7 @@
 
 .report-compare-item {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .report-compare-row-head {
@@ -404,12 +566,12 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
 }
 
 .report-compare-track {
   position: relative;
-  height: 10px;
+  height: 8px;
   border-radius: 999px;
   background: var(--report-track);
   overflow: hidden;
@@ -469,7 +631,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .report-vchart-bar,
-  .report-compare-seg {
+  .report-compare-seg,
+  .custom-age-row[data-shake='true'],
+  .age-range-error[data-shake='true'] {
     animation: none;
     transition: none;
   }

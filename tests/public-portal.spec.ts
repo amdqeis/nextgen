@@ -557,7 +557,7 @@ test.describe('PAAREDI public portal', () => {
     await setupPortalApi(page, state)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
-    await page.getByRole('link', { name: 'Masuk ke portal' }).press('Enter')
+    await page.getByRole('link', { name: 'Masuk', exact: true }).press('Enter')
     await expect(page).toHaveURL(/\/login$/)
     await page.getByLabel('Username', { exact: true }).fill('petugas-rw12')
     await page.getByLabel('Password', { exact: true }).fill('SandiSintetis123!')
@@ -692,98 +692,66 @@ test.describe('PAAREDI public portal', () => {
       await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === '32px')
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       expect(overflow).toBe(false)
+      if (path === '/') {
+        const clipped = await page.locator('.landing-stage').evaluate((stage) => {
+          const bounds = stage.getBoundingClientRect()
+          return [...stage.querySelectorAll('h1, h2, p, a')].some((item) => {
+            const content = item.getBoundingClientRect()
+            return content.left < bounds.left - 1 || content.right > bounds.right + 1
+              || item.scrollWidth > item.clientWidth + 1
+          })
+        })
+        expect(clipped).toBe(false)
+      }
     }
   })
 
-  test('landing Masuk underline draws and clears from the left, with keyboard and reduced motion feedback', async ({ page }) => {
+  test('immersive Posyandu landing removes top nav/logo, shows 12 RW coverage and explanation, and adapts across desktop, mobile, and short landscape', async ({ page }) => {
     await setupPortalApi(page, createMockState())
-    await page.goto('/home')
-    const link = page.getByRole('navigation', { name: 'Navigasi portal' }).getByRole('link', { name: 'Masuk', exact: true })
-    const label = link.getByText('Masuk', { exact: true })
 
-    const clip = () => label.evaluate(el => getComputedStyle(el, '::after').clipPath)
-    await expect.poll(clip).toBe('inset(0px 0px 0px 100%)')
-    const restingBox = await link.boundingBox()
-    await link.hover()
-    await expect(link).toHaveCSS('text-decoration-line', 'none')
-    await expect.poll(clip).toBe('inset(0px)')
-    await page.mouse.move(0, 0)
-    await expect.poll(clip).toBe('inset(0px 0px 0px 100%)')
-    expect(await link.boundingBox()).toEqual(restingBox)
+    for (const path of ['/', '/home']) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(path)
+      await expect(page.locator('header, nav')).toHaveCount(0)
+      await expect(page.locator('#portal-title')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Masuk', exact: true })).toHaveAttribute('href', '/login')
+      await expect(page.locator('.landing-coverage')).toContainText('12 RW')
+      await expect(page.locator('.landing-about')).toBeVisible()
 
-    // Hold a partial reveal to check continuity at the instant the pointer leaves.
-    const slow = await page.addStyleTag({ content: '.landing-masuk-label::after { transition-duration: 10s, 10s; }' })
-    await link.hover()
-    const entry = await label.evaluate(el => {
-      const motion = el.getAnimations({ subtree: true }).find(a => (a as CSSTransition).transitionProperty === 'clip-path')!
-      motion.pause()
-      motion.currentTime = 1500
-      return { start: (motion.effect as KeyframeEffect).getKeyframes()[0].clipPath, partial: getComputedStyle(el, '::after').clipPath }
-    })
-    expect(entry.start).toBe('inset(0px 100% 0px 0px)')
-    expect(entry.partial).not.toEqual(entry.start)
-    expect(entry.partial).not.toBe('inset(0px)')
-    await page.mouse.move(0, 0)
-    const exit = await label.evaluate(el => {
-      const motion = el.getAnimations({ subtree: true }).find(a => (a as CSSTransition).transitionProperty === 'clip-path')!
-      return (motion.effect as KeyframeEffect).getKeyframes().map(frame => frame.clipPath)
-    })
-    expect(exit).toEqual([entry.partial, 'inset(0px 0px 0px 100%)'])
-    await slow.evaluate(el => el.remove())
-
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.getByRole('link', { name: 'PAAREDI, beranda' }).focus()
-    await page.keyboard.press('Tab')
-    await expect(link).toBeFocused()
-    expect(await clip()).toBe('inset(0px)')
-    expect(await label.evaluate(element => getComputedStyle(element, '::after').transitionProperty)).toBe('none')
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/login$/)
-  })
-
-  test('landing Masuk gives touch feedback on contact and clears a cancelled tap', async ({ page }) => {
-    await setupPortalApi(page, createMockState())
-    await page.setViewportSize({ width: 390, height: 844 })
-    const touch = await page.context().newCDPSession(page)
-    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
-    await page.goto('/')
-    const link = page.getByRole('link', { name: 'Masuk', exact: true })
-    const box = (await link.boundingBox())!
-    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    const state = () => link.getByText('Masuk').evaluate(el => {
-      const line = getComputedStyle(el, '::after')
-      return [line.display, line.clipPath]
-    })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
-    await expect.poll(state).toEqual(['block', 'inset(0px)'])
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
-    await expect.poll(state).toEqual(['none', 'inset(0px 0px 0px 100%)'])
-    await expect(page).toHaveURL(/\/$/)
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(page).toHaveURL(/\/login$/)
-  })
-
-  test('landing illustration follows page scroll and stays still with reduced motion', async ({ page }) => {
-    await setupPortalApi(page, createMockState())
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
-    const art = page.locator('.landing-parallax-art')
-    const offsetY = () => art.evaluate(element => {
-      const transform = getComputedStyle(element).transform
-      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42
-    })
-    await expect(art).toBeAttached()
-    if (await page.evaluate(() => CSS.supports('animation-timeline', 'view()'))) {
-      await expect(art).toHaveCSS('animation-timeline', 'view()')
-      const start = await offsetY()
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-      await expect.poll(async () => Math.abs(await offsetY() - start)).toBeGreaterThan(1)
+      const desktopMetrics = await page.evaluate(() => {
+        const title = document.getElementById('portal-title')!.getBoundingClientRect()
+        const coverage = document.querySelector('.landing-coverage')!.getBoundingClientRect()
+        const about = document.querySelector('.landing-about')!.getBoundingClientRect()
+        return {
+          overflow: document.documentElement.scrollWidth > window.innerWidth,
+          titleAboveBottom: title.bottom <= coverage.top,
+          coverageLeftOfAbout: coverage.right <= about.left,
+        }
+      })
+      expect(desktopMetrics.overflow).toBe(false)
+      expect(desktopMetrics.titleAboveBottom).toBe(true)
+      expect(desktopMetrics.coverageLeftOfAbout).toBe(true)
     }
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(art).toHaveCSS('transform', 'none')
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await expect(art).toHaveCSS('transform', 'none')
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await page.goto('/')
+      await expect(page.locator('#portal-title')).toBeVisible()
+      const cta = page.getByRole('link', { name: 'Masuk', exact: true })
+      await expect(cta).toBeVisible()
+      await expect(page.locator('.landing-coverage')).toBeVisible()
+      await expect(page.locator('.landing-about')).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      expect(overflow).toBe(false)
+      if (viewport.height <= 420) {
+        const ctaBox = (await cta.boundingBox())!
+        expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(viewport.height)
+      }
+    }
   })
 
   test('primary CTA motion applies hover 0.97 and press 0.95 without navigating, and respects reduced motion', async ({

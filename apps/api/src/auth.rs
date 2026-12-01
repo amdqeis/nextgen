@@ -149,15 +149,54 @@ async fn actor_for(app: &App, session: &Session) -> Result<Option<Actor>> {
     .await?)
 }
 
-fn verify_origin(app: &App, headers: &HeaderMap) -> Result<()> {
-    if headers
+fn loopback_http_origin(origin: &str) -> Option<(&str, &str)> {
+    let rest = origin.strip_prefix("http://")?;
+    let (host, port) = if let Some(after) = rest.strip_prefix("localhost") {
+        ("localhost", after)
+    } else if let Some(after) = rest.strip_prefix("127.0.0.1") {
+        ("127.0.0.1", after)
+    } else {
+        return None;
+    };
+    if port.is_empty() {
+        return Some((host, ""));
+    }
+    let digits = port.strip_prefix(':')?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<u16>().ok().filter(|&value| value > 0)?;
+    Some((host, port))
+}
+
+fn origin_allowed(configured: &str, supplied: &str) -> bool {
+    if supplied == configured {
+        return true;
+    }
+    let Some((cfg_host, cfg_port)) = loopback_http_origin(configured) else {
+        return false;
+    };
+    let Some((sup_host, sup_port)) = loopback_http_origin(supplied) else {
+        return false;
+    };
+    cfg_port == sup_port && cfg_host != sup_host
+}
+
+fn verify_origin_header(configured: &str, headers: &HeaderMap) -> Result<()> {
+    let Some(origin) = headers
         .get(header::ORIGIN)
         .and_then(|value| value.to_str().ok())
-        != Some(app.origin.as_str())
-    {
+    else {
+        return Err(Error::denied());
+    };
+    if !origin_allowed(configured, origin) {
         return Err(Error::denied());
     }
     Ok(())
+}
+
+fn verify_origin(app: &App, headers: &HeaderMap) -> Result<()> {
+    verify_origin_header(&app.origin, headers)
 }
 
 pub async fn checked_session(app: &App, headers: &HeaderMap, write: bool) -> Result<Session> {
@@ -445,4 +484,105 @@ pub async fn bootstrap(db: &PgPool) -> anyhow::Result<()> {
         .await?;
     tx.commit().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headers_with_origin(origin: Option<&str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Some(origin) = origin {
+            headers.insert(
+                header::ORIGIN,
+                HeaderValue::from_str(origin).expect("valid header value"),
+            );
+        }
+        headers
+    }
+
+    #[test]
+    fn verify_origin_allows_exact_and_same_port_http_loopback_aliases() {
+        let configured = "http://127.0.0.1:5173";
+        assert!(verify_origin_header(configured, &headers_with_origin(Some("http://127.0.0.1:5173"))).is_ok());
+        assert!(verify_origin_header(configured, &headers_with_origin(Some("http://localhost:5173"))).is_ok());
+
+        let configured_localhost = "http://localhost:5173";
+        assert!(verify_origin_header(configured_localhost, &headers_with_origin(Some("http://localhost:5173"))).is_ok());
+        assert!(verify_origin_header(configured_localhost, &headers_with_origin(Some("http://127.0.0.1:5173"))).is_ok());
+
+        let configured_default_port = "http://127.0.0.1";
+        assert!(verify_origin_header(configured_default_port, &headers_with_origin(Some("http://localhost"))).is_ok());
+    }
+
+    #[test]
+    fn verify_origin_rejects_missing_foreign_port_and_scheme_mismatches() {
+        let configured = "http://127.0.0.1:5173";
+        for rejected in [
+            None,
+            Some(""),
+            Some("null"),
+            Some("http://localhost"),
+            Some("http://127.0.0.1"),
+            Some("http://localhost:5174"),
+            Some("http://127.0.0.1:5174"),
+            Some("http://localhost:05173"),
+            Some("https://localhost:5173"),
+            Some("https://127.0.0.1:5173"),
+            Some("http://localhost:5173/"),
+            Some("http://localhost.evil.com:5173"),
+            Some("http://127.0.0.1.evil.com:5173"),
+            Some("http://evil.com:5173"),
+        ] {
+            let err = verify_origin_header(configured, &headers_with_origin(rejected))
+                .expect_err("origin must be rejected");
+            assert_eq!(err.0, StatusCode::FORBIDDEN);
+        }
+
+        let mut non_utf8 = HeaderMap::new();
+        non_utf8.insert(
+            header::ORIGIN,
+            HeaderValue::from_bytes(b"http://localhost:5173/\xff").expect("valid raw header"),
+        );
+        assert_eq!(
+            verify_origin_header(configured, &non_utf8)
+                .expect_err("non-utf8 origin must be rejected")
+                .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[test]
+    fn verify_origin_keeps_https_and_non_loopback_origins_exact() {
+        let https_loopback = "https://127.0.0.1:5173";
+        assert!(verify_origin_header(https_loopback, &headers_with_origin(Some("https://127.0.0.1:5173"))).is_ok());
+        assert_eq!(
+            verify_origin_header(https_loopback, &headers_with_origin(Some("https://localhost:5173")))
+                .expect_err("https loopback must stay exact")
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            verify_origin_header(https_loopback, &headers_with_origin(Some("http://127.0.0.1:5173")))
+                .expect_err("http must not match https")
+                .0,
+            StatusCode::FORBIDDEN
+        );
+
+        let prod = "https://paaredi.example.com";
+        assert!(verify_origin_header(prod, &headers_with_origin(Some("https://paaredi.example.com"))).is_ok());
+        for foreign in [
+            Some("http://localhost:5173"),
+            Some("http://127.0.0.1:5173"),
+            Some("https://evil.example.com"),
+            None,
+        ] {
+            assert_eq!(
+                verify_origin_header(prod, &headers_with_origin(foreign))
+                    .expect_err("production origin must stay exact")
+                    .0,
+                StatusCode::FORBIDDEN
+            );
+        }
+    }
 }

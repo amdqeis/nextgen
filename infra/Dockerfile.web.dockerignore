@@ -8,4 +8,5 @@
 !apps/web/src/*.ts
 !apps/web/src/*.vue
 !apps/web/src/*.css
+!apps/web/src/assets/*
 !infra/Caddyfile.web

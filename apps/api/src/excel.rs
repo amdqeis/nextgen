@@ -438,6 +438,9 @@ fn check_archive(bytes: &[u8]) -> Result<bool> {
 fn text(cell: &Data) -> Option<String> {
     cell.get_string().map(|value| value.trim().to_owned())
 }
+fn raw_text(cell: &Data) -> Option<String> {
+    cell.get_string().map(str::to_owned)
+}
 fn integer(cell: &Data) -> Option<i32> {
     match cell {
         Data::Int(value) => i32::try_from(*value).ok(),
@@ -451,14 +454,25 @@ fn integer(cell: &Data) -> Option<i32> {
     }
 }
 fn date(cell: &Data, epoch: bool) -> Option<NaiveDate> {
+    let from_negative_serial = |serial: i64| {
+        NaiveDate::from_ymd_opt(1899, 12, 30)
+            .and_then(|base| base.checked_add_signed(chrono::Duration::days(serial)))
+    };
     match cell {
+        Data::Int(value) if !epoch && *value < 0 => from_negative_serial(*value),
         Data::Int(value) => ExcelDateTime::new(*value as f64, ExcelDateTimeType::DateTime, epoch)
             .as_datetime()
             .map(|v| v.date()),
+        Data::Float(value) if !epoch && value.is_finite() && *value < 0. && value.fract() == 0. => {
+            from_negative_serial(*value as i64)
+        }
         Data::Float(value) if value.is_finite() => {
             ExcelDateTime::new(*value, ExcelDateTimeType::DateTime, epoch)
                 .as_datetime()
                 .map(|v| v.date())
+        }
+        Data::DateTime(dt) if !epoch && dt.as_f64() < 0. && dt.as_f64().fract() == 0. => {
+            from_negative_serial(dt.as_f64() as i64)
         }
         Data::String(value) => value.trim().parse().ok(),
         _ => cell.as_date(),
@@ -571,8 +585,16 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
         {
             continue;
         }
+        let backup = kind == "children";
         let cell = |index: usize| row.get(index).unwrap_or(&Data::Empty);
-        let string = |index| text(cell(index)).unwrap_or_default();
+        let string = |index| {
+            if backup {
+                raw_text(cell(index))
+            } else {
+                text(cell(index))
+            }
+            .unwrap_or_default()
+        };
         let old_errors = preview.error_count;
         let id = (kind != "import")
             .then(|| integer(cell(0)).filter(|id| *id > 0 && *id < i32::MAX))
@@ -633,7 +655,6 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
             }
             continue;
         }
-        let backup = kind == "children";
         let nik_cell = cell(if backup { 2 } else { 3 });
         let nik = match nik_cell {
             Data::Int(value) if *value >= 0 => {
@@ -644,7 +665,13 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
                 preview.warn(number, "nik", "NIK numerik. Periksa digit dan nol awal.");
                 format!("{value:.0}")
             }
-            Data::String(value) if !value.trim().is_empty() => value.trim().to_owned(),
+            Data::String(value) if !value.trim().is_empty() => {
+                if backup {
+                    value.to_owned()
+                } else {
+                    value.trim().to_owned()
+                }
+            }
             Data::Empty | Data::String(_) if !backup => {
                 preview.warn(number, "nik", "NIK kosong diganti dengan tanda -.");
                 "-".into()
@@ -669,7 +696,11 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
             parent_name: string(if backup { 5 } else { 1 }),
             gender: string(if backup { 3 } else { 4 }).to_uppercase(),
             date_of_birth: birth,
-            address: text(cell(6)),
+            address: if backup {
+                raw_text(cell(6))
+            } else {
+                text(cell(6))
+            },
             rt,
             rw,
             akte: if backup {
@@ -689,7 +720,12 @@ fn parse(bytes: Vec<u8>, kind: String, actor: Actor) -> Result<Preview> {
             },
         };
         let value = json!(staged);
-        match staged.input().validate(&actor) {
+        let validated = if backup {
+            staged.input().validate_snapshot(&actor)
+        } else {
+            staged.input().validate(&actor)
+        };
+        match validated {
             Ok(_) if preview.error_count == old_errors => {
                 if !backup && nik != "-" {
                     preview.nikk.push((number, nik));
@@ -1003,7 +1039,7 @@ async fn apply(app: &App, actor: &Actor, id: Uuid, kind: &str, ack: bool) -> Res
                 .execute(&mut *tx)
                 .await?;
             sqlx::query("INSERT INTO children(id,name,nik,parent_name,gender,date_of_birth,address,rt,rw,akte,kia,ktp)
-                SELECT id,trim(name),trim(nik),trim(parent_name),gender,date_of_birth,nullif(trim(address),''),rt,rw,akte,kia,ktp
+                SELECT id,name,nik,parent_name,gender,date_of_birth,address,rt,rw,akte,kia,ktp
                 FROM jsonb_to_recordset($1) AS x(id integer,name text,nik text,parent_name text,gender text,date_of_birth date,address text,rt integer,rw integer,akte text,kia text,ktp text)")
                 .bind(rows).execute(&mut *tx).await?;
             let next: i64 =
@@ -1222,6 +1258,14 @@ mod tests {
         assert_eq!(
             date(&Data::Int(0), true),
             NaiveDate::from_ymd_opt(1904, 1, 1)
+        );
+        assert_eq!(
+            date(&Data::Int(-690953), false),
+            NaiveDate::from_ymd_opt(8, 3, 25)
+        );
+        assert_eq!(
+            date(&Data::Int(-686407), false),
+            NaiveDate::from_ymd_opt(20, 9, 4)
         );
     }
 }

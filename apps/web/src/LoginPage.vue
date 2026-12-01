@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, auth, errorText, refreshSession, write, type Actor } from './api'
 import { canAccessRoute, signedInHome } from './auth-routes'
-import PublicHeader from './PublicHeader.vue'
-import community from './assets/paaredi-community.svg'
+import './landing.css'
+import './login-page.css'
+import posyanduHero from './assets/paaredi-posyandu-hero.webp'
 
 const props = defineProps<{ sessionPending?: boolean; sessionError?: string }>()
 const route = useRoute()
@@ -103,9 +104,13 @@ async function submit() {
     signedIn.value = false
     signInComplete = false
     credentialsRejected.value = checkingCredentials && reason instanceof ApiError && reason.status === 401
-    error.value = credentialsRejected.value ? 'Username atau password tidak cocok.' : errorText(reason)
+    error.value = credentialsRejected.value ? 'Username atau password salah.' : errorText(reason)
     await nextTick()
-    if (credentialsRejected.value) shakeField(passwordInput.value)
+    if (credentialsRejected.value) {
+      shakeField(usernameInput.value)
+      shakeField(passwordInput.value)
+      passwordInput.value?.focus({ preventScroll: true })
+    }
     formFeedback.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   } finally {
     submitting.value = false
@@ -114,11 +119,26 @@ async function submit() {
 </script>
 
 <template>
-  <div class="public-page public-auth">
-    <PublicHeader mode="login" :locked="submitting" />
+  <div class="public-page public-auth login-page">
+    <div class="login-scene">
+      <div class="login-backdrop" aria-hidden="true">
+        <img
+          class="login-hero-art"
+          :src="posyanduHero"
+          alt=""
+          width="1672"
+          height="941"
+          fetchpriority="high"
+        />
+        <div class="login-scrim"></div>
+      </div>
 
-    <main class="public-wrap auth-main">
-      <section class="auth-sign-in" aria-labelledby="login-title">
+      <main class="public-wrap login-stage">
+        <RouterLink to="/" class="public-text-link login-back" :aria-disabled="submitting || undefined">
+          <ArrowLeft :size="16" aria-hidden="true" /> Kembali ke beranda
+        </RouterLink>
+
+        <section class="auth-sign-in login-card public-reveal" aria-labelledby="login-title">
         <h1 id="login-title" ref="heading" tabindex="-1">Masuk ke PAAREDI</h1>
         <p class="auth-intro">Gunakan akun petugas RW atau kelurahan Anda.</p>
         <p
@@ -151,7 +171,7 @@ async function submit() {
               />
             </div>
             <div class="auth-message-space">
-              <Transition name="auth-feedback">
+              <Transition name="auth-feedback" :css="!submitting">
                 <p v-if="invalid.username" id="username-error" class="auth-error">
                   Username wajib diisi.
                 </p>
@@ -185,7 +205,7 @@ async function submit() {
               </button>
             </div>
             <div ref="formFeedback" class="auth-message-space auth-form-error">
-              <Transition name="auth-feedback">
+              <Transition name="auth-feedback" :css="!submitting">
                 <p v-if="invalid.password" id="password-error" key="password" class="auth-error">
                   Password wajib diisi.
                 </p>
@@ -211,9 +231,8 @@ async function submit() {
           Lupa password?
         </RouterLink>
         <p class="auth-account-note">Akun petugas disiapkan oleh admin.</p>
-      </section>
-
-      <img class="auth-illustration" :src="community" alt="" width="640" height="454" />
-    </main>
+        </section>
+      </main>
+    </div>
   </div>
 </template>
