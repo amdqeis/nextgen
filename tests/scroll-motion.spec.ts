@@ -104,7 +104,7 @@ test.describe('scroll-reveal motion on Landing and Reports', () => {
     mkdirSync(CAPTURE_DIR, { recursive: true })
   })
 
-  test('landing page desktop and mobile reveal below-the-fold sections on scroll and stay revealed', async ({
+  test('landing continues into the Posyandu story and moves its illustration while scrolling', async ({
     page,
   }) => {
     const mock = await mockPortalAndReports(page)
@@ -114,38 +114,34 @@ test.describe('scroll-reveal motion on Landing and Reports', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
     await expect(page.locator('#portal-title')).toBeVisible()
-    await expect(page.locator('.landing-header')).toHaveCSS('opacity', '1')
+    await expect(page.locator('.landing-coverage')).toBeVisible()
+    await expect(page.locator('.landing-about')).toBeVisible()
     await page.waitForTimeout(300)
     await page.screenshot({ path: join(CAPTURE_DIR, 'landing-desktop-top.png') })
 
-    await page.locator('.landing-scope').scrollIntoViewIfNeeded()
-    await waitForSettledReveal(page, '.landing-scope-copy')
-    await waitForSettledReveal(page, '.landing-runway')
-    const pillarCount = await page.locator('.landing-pillar').count()
-    expect(pillarCount).toBe(3)
-    for (let i = 0; i < pillarCount; i++) {
-      await waitForSettledReveal(page, `.landing-pillar >> nth=${i}`)
-    }
-    await page.screenshot({ path: join(CAPTURE_DIR, 'landing-desktop-revealed.png') })
-
-    // Scroll back up: revealed sections stay revealed
+    const story = page.getByRole('region', { name: 'Dari Posyandu ke rekap wilayah.' })
+    const art = story.locator('.landing-story-art')
+    await expect(art).toHaveAttribute('src', (await page.locator('.landing-hero-art').getAttribute('src'))!)
+    expect((await story.boundingBox())!.y).toBeGreaterThanOrEqual(899)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(story).toBeInViewport()
+    const transformAtEnd = await art.evaluate((element) => getComputedStyle(element).transform)
     await page.evaluate(() => window.scrollTo(0, 0))
-    await expect(page.locator('.landing-scope-copy')).toHaveAttribute('data-revealed', 'true')
-    await expect(page.locator('.landing-runway')).toHaveAttribute('data-revealed', 'true')
+    await expect.poll(() => art.evaluate((element) => getComputedStyle(element).transform))
+      .not.toBe(transformAtEnd)
 
     // Mobile 390x844
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
     await expect(page.locator('#portal-title')).toBeVisible()
-    await expect(page.locator('.landing-runway')).not.toHaveAttribute('data-revealed', 'true')
+    await expect(page.locator('.landing-coverage')).toBeVisible()
+    await expect(page.locator('.landing-about')).toBeVisible()
+    await story.scrollIntoViewIfNeeded()
+    await expect(story.getByRole('heading')).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForTimeout(300)
     await page.screenshot({ path: join(CAPTURE_DIR, 'landing-mobile-top.png') })
-
-    await page.locator('.landing-scope-copy').scrollIntoViewIfNeeded()
-    await waitForSettledReveal(page, '.landing-scope-copy')
-    await page.locator('.landing-runway').scrollIntoViewIfNeeded()
-    await waitForSettledReveal(page, '.landing-runway')
-    await page.screenshot({ path: join(CAPTURE_DIR, 'landing-mobile-revealed.png') })
   })
 
   test('reports page reveals below-the-fold panels on scroll and does not replay on filter change', async ({
@@ -237,14 +233,13 @@ test.describe('scroll-reveal motion on Landing and Reports', () => {
     mock.setLoggedOut()
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
-    await expect(page.locator('.landing-scope-copy')).toHaveAttribute('data-revealed', 'true')
-    await expect(page.locator('.landing-scope-copy')).toHaveCSS('opacity', '1')
-    const landingDuration = await page
-      .locator('.landing-scope-copy')
-      .evaluate((el) => Number.parseFloat(getComputedStyle(el).transitionDuration))
-    expect(landingDuration).toBeLessThanOrEqual(0.001)
-    await expect(page.locator('.landing-runway')).toHaveAttribute('data-revealed', 'true')
-    await expect(page.locator('.landing-runway')).toHaveCSS('opacity', '1')
+    await expect(page.locator('#portal-title')).toHaveCSS('opacity', '1')
+    await expect(page.locator('#portal-title')).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.landing-coverage')).toHaveCSS('opacity', '1')
+    await expect(page.locator('.landing-about')).toHaveCSS('opacity', '1')
+    await page.locator('.landing-story').scrollIntoViewIfNeeded()
+    await expect(page.locator('.landing-story-art')).toHaveCSS('transform', 'none')
+    await expect(page.locator('.landing-story-art')).toHaveCSS('animation-name', 'none')
 
     // Reports
     await page.setViewportSize({ width: 390, height: 844 })

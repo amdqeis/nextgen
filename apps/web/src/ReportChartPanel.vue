@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import LoadingStatus from './LoadingStatus.vue'
 import { useScrollReveal } from './useScrollReveal'
 
@@ -66,6 +66,25 @@ function sharePercent(value: number) {
 }
 const panelEl = ref<HTMLElement | null>(null)
 useScrollReveal(panelEl, { enabled: Boolean(props.scrollReveal), threshold: 0.06 })
+
+const hasSettledChart = ref(false)
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(
+  () => props.items.length > 0 && !props.error,
+  (ready) => {
+    if (ready && !hasSettledChart.value && !settleTimer) {
+      settleTimer = setTimeout(() => {
+        hasSettledChart.value = true
+      }, 260)
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  if (settleTimer) clearTimeout(settleTimer)
+})
 </script>
 
 <template>
@@ -84,6 +103,8 @@ useScrollReveal(panelEl, { enabled: Boolean(props.scrollReveal), threshold: 0.06
       </div>
       <span v-if="referenceDate" class="muted">Per {{ referenceDate }}</span>
     </header>
+
+    <slot name="controls" />
 
     <div v-if="error" class="report-error-box" role="alert">
       <span>{{ error }}</span>
@@ -113,10 +134,15 @@ useScrollReveal(panelEl, { enabled: Boolean(props.scrollReveal), threshold: 0.06
           </span>
         </div>
 
-        <p v-if="id === 'distribusi-usia'" class="report-chart-scroll-hint">
+        <p v-if="id === 'distribusi-usia' && items.length > 5" class="report-chart-scroll-hint">
           Geser grafik untuk melihat usia lainnya.
         </p>
-        <div class="report-vchart" role="group" :aria-label="title">
+        <div
+          class="report-vchart"
+          role="group"
+          :aria-label="title"
+          :data-settled="hasSettledChart ? 'true' : undefined"
+        >
           <button
             v-for="item in items"
             :key="item.key"

@@ -1,0 +1,68 @@
+services:
+  redis:
+    image: redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    restart: unless-stopped
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.api
+    container_name: nextgen-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      BIND_ADDR: "0.0.0.0:8080"
+      REDIS_URL: "redis://redis:6379/"
+      PUBLIC_APP_URL: "${PUBLIC_APP_URL:-http://127.0.0.1:8081}"
+      BEHIND_WEB_PROXY: "1"
+      SNAPSHOT_DIR: "/var/lib/paaredi/snapshots"
+    networks:
+      - internal
+      - egress
+    volumes:
+      - snapshots:/var/lib/paaredi/snapshots
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "paaredi-api", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.web
+    container_name: nextgen-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NO_PROXY: "api,localhost,127.0.0.1"
+      no_proxy: "api,localhost,127.0.0.1"
+      TRUSTED_GATEWAY_CIDR: "${TRUSTED_GATEWAY_CIDR:-172.16.0.0/12}"
+    networks:
+      - caddy_net
+      - internal
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  caddy_net:
+    external: true
+  internal:
+    internal: true
+  egress: {}
+
+volumes:
+  snapshots:

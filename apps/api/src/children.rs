@@ -68,22 +68,32 @@ pub fn district(actor: &Actor, supplied: Option<i32>) -> Result<Option<i32>> {
 }
 
 impl Input {
-    pub fn validate(mut self, actor: &Actor) -> Result<Self> {
+    pub fn validate(self, actor: &Actor) -> Result<Self> {
+        self.validate_with_mode(actor, false)
+    }
+
+    pub fn validate_snapshot(self, actor: &Actor) -> Result<Self> {
+        self.validate_with_mode(actor, true)
+    }
+
+    fn validate_with_mode(mut self, actor: &Actor, snapshot: bool) -> Result<Self> {
         self.rw = district(actor, self.rw)?;
-        self.name = self.name.trim().into();
-        self.nik = self.nik.trim().into();
-        self.parent_name = self.parent_name.trim().into();
-        self.address = self
-            .address
-            .map(|v| v.trim().to_owned())
-            .filter(|v| !v.is_empty());
+        if !snapshot {
+            self.name = self.name.trim().into();
+            self.nik = self.nik.trim().into();
+            self.parent_name = self.parent_name.trim().into();
+            self.address = self
+                .address
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty());
+        }
         let mut fields = serde_json::Map::new();
         for (key, value, max) in [
             ("name", &self.name, 100),
             ("nik", &self.nik, 50),
             ("parent_name", &self.parent_name, 100),
         ] {
-            if value.is_empty() || value.chars().count() > max {
+            if value.trim().is_empty() || value.chars().count() > max {
                 fields.insert(
                     key.into(),
                     json!([format!("Wajib diisi, maksimal {max} karakter.")]),
@@ -93,14 +103,21 @@ impl Input {
         if !matches!(self.gender.as_str(), "L" | "P") {
             fields.insert("gender".into(), json!(["Pilih jenis kelamin."]));
         }
-        if self.date_of_birth > today() {
+        if !snapshot && self.date_of_birth > today() {
             fields.insert(
                 "date_of_birth".into(),
                 json!(["Tanggal lahir melewati hari ini."]),
             );
         }
-        if self.rt.is_some_and(|rt| rt < 1) {
-            fields.insert("rt".into(), json!(["RT harus bilangan bulat positif."]));
+        if self.rt.is_some_and(|rt| rt < i32::from(!snapshot)) {
+            fields.insert(
+                "rt".into(),
+                json!([if snapshot {
+                    "RT tidak boleh negatif."
+                } else {
+                    "RT harus bilangan bulat positif."
+                }]),
+            );
         }
         if self.rw.is_none() {
             fields.insert("rw".into(), json!(["Pilih RW."]));
@@ -411,4 +428,66 @@ pub fn router() -> Router<App> {
     Router::new()
         .route("/children", get(list).post(create))
         .route("/children/{id}", get(detail).patch(update).delete(delete))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    fn superadmin() -> Actor {
+        Actor {
+            uid: 1,
+            username: "superadmin".into(),
+            email: None,
+            role: "SUPERADMIN".into(),
+            must_change_password: false,
+            auth_version: Uuid::nil(),
+            auth_epoch: Uuid::nil(),
+        }
+    }
+
+    fn sample_input(rt: Option<i32>, date_of_birth: NaiveDate) -> Input {
+        Input {
+            name: "Anak Uji".into(),
+            nik: "-".into(),
+            parent_name: "Orang Tua".into(),
+            gender: "L".into(),
+            date_of_birth,
+            address: None,
+            rt,
+            rw: Some(1),
+            akte: "NO".into(),
+            kia: "NO".into(),
+            ktp: "NO".into(),
+        }
+    }
+
+    #[test]
+    fn snapshot_validation_allows_zero_rt_and_future_dob_without_weakening_standard_validation() {
+        let actor = superadmin();
+        let future = today() + chrono::Duration::days(30);
+        assert!(sample_input(Some(0), today()).validate(&actor).is_err());
+        assert!(sample_input(Some(1), future).validate(&actor).is_err());
+        assert!(sample_input(Some(0), future).validate_snapshot(&actor).is_ok());
+        assert!(sample_input(Some(-1), today()).validate_snapshot(&actor).is_err());
+
+        let mut ws = sample_input(Some(0), future);
+        ws.name = "  Anak Uji  ".into();
+        ws.nik = " 123 ".into();
+        ws.parent_name = " Orang Tua ".into();
+        ws.address = Some("  Jl. Uji  ".into());
+        let snap = ws.validate_snapshot(&actor).unwrap();
+        assert_eq!(snap.name, "  Anak Uji  ");
+        assert_eq!(snap.nik, " 123 ");
+        assert_eq!(snap.parent_name, " Orang Tua ");
+        assert_eq!(snap.address.as_deref(), Some("  Jl. Uji  "));
+
+        let mut ws_std = sample_input(Some(1), today());
+        ws_std.name = "  Anak Uji  ".into();
+        ws_std.address = Some("   ".into());
+        let std_val = ws_std.validate(&actor).unwrap();
+        assert_eq!(std_val.name, "Anak Uji");
+        assert_eq!(std_val.address, None);
+    }
 }

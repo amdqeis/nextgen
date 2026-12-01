@@ -1,0 +1,16 @@
+.git
+.env
+.agent
+node_modules
+apps/web/node_modules
+apps/web/dist
+apps/web/.vite
+target
+DesignSystem
+docs
+tests
+playwright-report
+test-results
+venv
+flask_session
+__pycache__

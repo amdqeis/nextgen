@@ -289,6 +289,16 @@
   font-weight: 600;
 }
 
+.auth-notice:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.auth-notice:focus-visible {
+  outline: 2px solid var(--public-focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 .auth-form {
   margin-top: 24px;
 }
@@ -349,12 +359,12 @@
 
 .auth-message-space {
   display: grid;
-  min-height: 1.5rem;
+  min-height: 3rem;
   padding-block: 0.25rem 0.5rem;
 }
 
 .auth-form-error {
-  min-height: 1.75rem;
+  min-height: 3.25rem;
   padding-block: 0.25rem 0.75rem;
   scroll-margin-block: 8px;
 }

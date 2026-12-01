@@ -7,5 +7,7 @@ crecedential.txt
 /target/
 node_modules/
 /apps/web/dist/
+/apps/web/.vite/
+/DesignSystem/
 /playwright-report/
 /test-results/

@@ -31,6 +31,7 @@ import {
 import './child-editor.css'
 import LoadingStatus from './LoadingStatus.vue'
 import { readRw } from './report-scope'
+import WorkbookActions from './WorkbookActions.vue'
 import WorkbookFlow from './WorkbookFlow.vue'
 
 const route = useRoute()
@@ -40,16 +41,6 @@ const workbook = ref<HTMLDialogElement>()
 const childEditor = ref<InstanceType<typeof ChildForm>>()
 const addTrigger = ref<{ $el?: HTMLElement }>()
 let lastTriggerEl: HTMLElement | null = null
-
-const compact = ref(
-  localStorage.getItem('paaredi:records-density') === 'compact',
-)
-watch(compact, (value) =>
-  localStorage.setItem(
-    'paaredi:records-density',
-    value ? 'compact' : 'comfortable',
-  ),
-)
 
 const referenceDate = jakartaToday()
 const search = ref('')
@@ -268,7 +259,7 @@ const number = new Intl.NumberFormat('id-ID')
       :data-panel-open="Boolean(panelState)"
     >
       <div class="children-list-column">
-        <div class="panel record-panel" :class="{ compact }">
+        <div class="panel record-panel">
           <form class="toolbar" @submit.prevent="apply">
             <label class="search-field"
               >Cari data anak<span
@@ -311,20 +302,14 @@ const number = new Intl.NumberFormat('id-ID')
               Reset
             </button>
           </form>
+          <WorkbookActions
+            :export-href="'/api/v1/excel/children/export?' + filters"
+            @import="workbook?.showModal()"
+          />
           <div class="table-heading">
             <span role="status">{{
               result ? number.format(result.pagination.total) + ' catatan' : ''
             }}</span>
-            <label class="checkbox density"
-              ><input v-model="compact" type="checkbox" />Tabel ringkas</label
-            >
-            <div class="link-row">
-              <button class="quiet" @click="workbook?.showModal()">
-                Impor Excel</button
-              ><a :href="'/api/v1/excel/children/export?' + filters"
-                >Ekspor hasil</a
-              ><a href="/api/v1/excel/children/template">Template Excel</a>
-            </div>
           </div>
           <p v-if="error" class="error" role="alert">
             {{ error }} <button class="quiet" @click="load">Coba lagi</button>
