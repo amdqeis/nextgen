@@ -213,6 +213,29 @@ async function readScaleX(locator: Locator): Promise<number | null> {
 }
 
 test.describe('PAAREDI public portal', () => {
+  test('login sends the selected remember-me preference', async ({ page }) => {
+    await setupPortalApi(page, createMockState({ loginStatus: 401 }))
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/login')
+    await page.getByLabel('Username').fill('petugas-rw12')
+    await page.getByLabel('Password', { exact: true }).fill('SandiUji12345!')
+
+    const remember = page.getByRole('checkbox', { name: 'Ingat saya selama 30 hari' })
+    const signIn = page.getByRole('button', { name: 'Masuk', exact: true })
+    await expect(remember).not.toBeChecked()
+    for (const selected of [false, true]) {
+      if (selected) {
+        await remember.focus()
+        await remember.press('Space')
+        await expect(remember).toBeChecked()
+      }
+      const request = page.waitForRequest((request) => request.url().endsWith('/auth/login'))
+      await signIn.click()
+      expect((await request).postDataJSON()).toMatchObject({ remember_me: selected })
+      await expect(page.getByRole('alert')).toHaveText('Username atau password salah.')
+    }
+  })
+
   test('auth/session 503 from landing -> login -> reset keeps reset form accessible, retries on action, and does not redirect back to landing', async ({
     page,
   }) => {

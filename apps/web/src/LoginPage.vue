@@ -18,6 +18,7 @@ const notice = ref<HTMLElement>()
 const formFeedback = ref<HTMLElement>()
 const username = ref('')
 const password = ref('')
+const rememberMe = ref(false)
 const visible = ref(false)
 const submitting = ref(false)
 const signedIn = ref(false)
@@ -90,7 +91,11 @@ async function submit() {
     if (!auth.csrf) await refreshSession()
     if (!auth.actor) {
       checkingCredentials = true
-      await api('/auth/login', write('POST', { username: username.value, password: password.value }))
+      await api('/auth/login', write('POST', {
+        username: username.value,
+        password: password.value,
+        remember_me: rememberMe.value,
+      }))
       checkingCredentials = false
       auth.csrf = ''
       signedIn.value = true
@@ -216,12 +221,18 @@ async function submit() {
             </div>
           </div>
 
-          <button type="submit" class="public-primary auth-submit" :aria-disabled="Boolean(busy)">
-            {{ signedIn ? 'Berhasil masuk' : submitting ? 'Memeriksa…' : sessionPending ? 'Menyiapkan sesi…' : 'Masuk' }}
-            <Check v-if="signedIn" :size="17" class="auth-success" aria-hidden="true" />
-            <LoaderCircle v-else-if="busy" :size="17" class="auth-spinner" aria-hidden="true" />
-            <ArrowRight v-else :size="17" class="public-action-icon" aria-hidden="true" />
-          </button>
+          <div class="auth-actions">
+            <label class="auth-remember">
+              <input v-model="rememberMe" type="checkbox" :disabled="submitting" />
+              <span>Ingat saya selama 30 hari</span>
+            </label>
+            <button type="submit" class="public-primary auth-submit" :aria-disabled="Boolean(busy)">
+              {{ signedIn ? 'Berhasil masuk' : submitting ? 'Memeriksa…' : sessionPending ? 'Menyiapkan sesi…' : 'Masuk' }}
+              <Check v-if="signedIn" :size="17" class="auth-success" aria-hidden="true" />
+              <LoaderCircle v-else-if="busy" :size="17" class="auth-spinner" aria-hidden="true" />
+              <ArrowRight v-else :size="17" class="public-action-icon" aria-hidden="true" />
+            </button>
+          </div>
           <p class="sr-only" role="status">
             {{ signedIn ? 'Berhasil masuk.' : submitting ? 'Memeriksa akun.' : sessionPending ? 'Menyiapkan sesi.' : '' }}
           </p>

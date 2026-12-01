@@ -173,6 +173,11 @@ export interface paths {
                     "application/json": {
                         username: string;
                         password: string;
+                        /**
+                         * @description Opt in to a persistent session for up to 30 days.
+                         * @default false
+                         */
+                        remember_me?: boolean;
                     };
                 };
             };

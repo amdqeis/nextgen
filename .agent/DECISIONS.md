@@ -145,3 +145,11 @@ Gunakan scroll timeline CSS pada bingkai ilustrasi agar gerak bisa diikuti dan d
 ## 2026-12-01 — Identitas visual beranda pada halaman Masuk
 
 Gunakan kembali ilustrasi, palet dan tipografi beranda di `/login`, dengan panel form warna kertas untuk menjaga keterbacaan. Terapkan gaya melalui stylesheet khusus login agar perubahan tidak bocor ke pemulihan password atau halaman petugas. Di lanskap pendek, dua field boleh berdampingan jika ruang cukup dan kembali satu kolom saat ukuran teks memerlukan ruang lebih besar.
+
+## 2026-12-01 — Redis privat dan pengalihan domain Nextgen
+
+Compose VPS menjalankan Redis pada jaringan internal dengan volume persisten untuk sesi, memakai image Redis yang sudah ditetapkan di Compose produksi. Redis host hanya mendengarkan loopback, sehingga membuka akses dari Docker ke Redis host akan memerlukan perubahan layanan bersama. Caddy memakai pola LearningArrafi dengan pencocokan `/api/*` untuk backend dan rute cadangan untuk frontend. Origin HTTPS Nextgen menjadi nilai produksi `PUBLIC_APP_URL` agar validasi origin dan cookie Secure bekerja melalui domain tersebut.
+
+## 2026-12-01 — Batas sesi Ingat saya
+
+Sesi yang dipilih lewat Ingat saya memakai cookie persisten dan tenggat Redis 30 hari sejak login. Akses berikutnya memakai sisa waktu dari tenggat yang sama agar cookie tetap dapat dipakai setelah browser ditutup dengan batas waktu yang jelas. Sesi reguler memakai cookie sesi browser, dengan batas menganggur 30 menit dan batas total 12 jam di server. Penyimpanan sesi lama tetap dapat dibaca dan pencabutan sesi lewat logout atau perubahan akun tetap berlaku.

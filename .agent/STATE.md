@@ -49,3 +49,15 @@
 - Restore via `paaredi-api` (`/api/v1/restores/children/preview` & `commit`) memuat 6.565 baris dari `/home/key/Downloads/Backup Child 2026-12-01 10_55_59.xlsx`; verifikasi DB memastikan 6.565/6.565 baris cocok pada 12 kolom dan 14/14 hash bcrypt valid.
 - Sisa runtime/artefak lokal (`flask_session/`, `__pycache__/`, `venv/`, `docs/backups/`, `test-results/`) dihapus, `.gitignore` menambahkan `/apps/web/.vite/` dan `/DesignSystem/`, sedangkan `apps/api/migrations/*.sql` dipertahankan karena di-embed oleh `sqlx::migrate!()`.
 - Docker disusun mengikuti struktur `LearningArrafi` dengan 2 image terpisah: `apps/api/Dockerfile` (`context: ./apps/api`, port `8080`, `nextgen_backend`) dan `apps/web/Dockerfile` (`context: ./apps/web`, `serve` port `3000`, `nextgen_frontend`) pada `docker-compose.yml` root (`caddy_net` external, `PUBLIC_APP_URL` ber-fallback agar startup aman); build standalone dan uji smoke kedua container lulus.
+
+- Nextgen aktif di `https://nextgen.cipamokolan.id` pada Server1Abdimas. Caddy memakai rute API dan frontend terpisah. Container lama `nextgen-app` dihentikan setelah pengalihan.
+- PostgreSQL Nextgen tetap berisi 6.565 data anak. Kredensial yang sama berhasil dipakai setelah URL di-encode. Healthcheck backend dan Redis lulus setelah deploy.
+- Pemeriksaan HTTPS publik mendapatkan 200 untuk beranda, deep link, aset JavaScript, dan readiness. Login dan sesi RW1 menghasilkan 200, logout 204.
+
+- Password 14 akun produksi (`admin`, `superadmin`, `rw1`–`rw12`) dirotasi dalam satu transaksi PostgreSQL. Versi autentikasi tiap akun diperbarui untuk mencabut sesi lama.
+- Login dan logout publik lulus untuk 14/14 akun. Sesi lama RW1 menjadi anonim dan password lamanya ditolak dengan HTTP 401.
+- Daftar kredensial lokal diperbarui dengan mode 600. Akun dapat memakai password baru langsung pada halaman login produksi.
+
+- Opsi Ingat saya berlaku hingga 30 hari sejak login. Sesi reguler dan rekaman Redis lama tetap mengikuti tenggat reguler di server.
+- Tes Rust (13/13) dan Playwright portal (13/13), build web, lint, pemeriksaan kontrak API, dan token desain lulus.
+- Redis persisten di Compose Server1Abdimas mempertahankan sesi ketika image backend dan frontend diperbarui.
