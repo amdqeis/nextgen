@@ -1,5 +1,6 @@
 {
   "name": "paaredi-nextgen",
+  "version": "2.0.0",
   "private": true,
   "workspaces": [
     "apps/web"
