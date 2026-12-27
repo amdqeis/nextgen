@@ -1,0 +1,17 @@
+{
+  "name": "PAAREDI — Nextgen Cipamokolan",
+  "short_name": "PAAREDI",
+  "description": "Platform pendataan anak dan remaja serta kelengkapan dokumen kependudukan RW 01–12 Kelurahan Cipamokolan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eff0ed",
+  "theme_color": "#303b2d",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /data-anak
+Disallow: /rekap
+Disallow: /kelompok-usia
+Disallow: /data-kb
+Disallow: /grafik
+Disallow: /backup
+Disallow: /audit-log
+Disallow: /account
+Disallow: /change-password
+Disallow: /user-management
+
+Sitemap: https://nextgen.cipamokolan.id/sitemap.xml

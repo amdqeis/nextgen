@@ -4,8 +4,12 @@ import App from './App.vue'
 import { auth } from './api'
 import { canAccessRoute, signedInHome } from './auth-routes'
 import { buildChildPanelQuery } from './child-editor'
+import { applyRouteSeo } from './seo'
 import './style.css'
 import './admin-type.css'
+
+const DEFAULT_DESCRIPTION =
+  'Platform pendataan anak dan remaja, kelengkapan dokumen kependudukan (Akta Kelahiran, KIA, KTP), serta rekapitulasi RW 01–12 Kelurahan Cipamokolan.'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -168,7 +172,24 @@ router.beforeEach((to) => {
   if (!canAccessRoute(actor, to.meta)) return '/account'
 })
 router.afterEach((to, _from, failure) => {
-  if (!failure) document.title = typeof to.meta.title === 'string' ? to.meta.title : 'PAAREDI'
+  if (failure) return
+  if (to.name === 'landing') {
+    applyRouteSeo({
+      title: 'PAAREDI — Pendataan Anak dan Remaja Kelurahan Cipamokolan',
+      description: DEFAULT_DESCRIPTION,
+      canonicalPath: '/',
+      robots: 'index, follow',
+    })
+    return
+  }
+  const title = typeof to.meta.title === 'string' ? to.meta.title : 'PAAREDI'
+  const isAuthPage = to.name === 'login' || to.name === 'password-reset'
+  applyRouteSeo({
+    title,
+    description: DEFAULT_DESCRIPTION,
+    canonicalPath: to.path,
+    robots: isAuthPage ? 'noindex, follow' : 'noindex, nofollow',
+  })
 })
 
 window.addEventListener(
