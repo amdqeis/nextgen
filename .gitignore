@@ -11,3 +11,5 @@ node_modules/
 /DesignSystem/
 /playwright-report/
 /test-results/
+.agent/
+.agents/
